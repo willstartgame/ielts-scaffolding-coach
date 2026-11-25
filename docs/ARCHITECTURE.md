@@ -8,20 +8,23 @@
 
 | 檔案 | 目前狀態 | 實際功能說明 | 待演進項目 |
 | :--- | :--- | :--- | :--- |
-| [main.py](../main.py) | ✅ 運作中 | FastAPI 應用入口，提供 `GET /`、`POST /api/v1/submit_essay` 與多輪 Delegation Fence 端點 `/api/v1/sessions*` | Phase 4 將端點拆分至 `routers/` 並掛載 CORS |
-| [models/schemas.py](../models/schemas.py) | ✅ 運作中 | 定義 `EssaySubmission`、`DiagnosticEdit`、`CefrProfile`、`ChinglishInsight`、`AgentTraceEvent`、`ScaffoldingResponse`、`SessionStateResponse` 與 `VerificationOutcome` | 視 Phase 4 Dashboard 需求擴充統計查詢模型 |
-| [core/graph.py](../core/graph.py) | ✅ 運作中 | LangGraph 6 節點條件路由狀態機（`route_action`、`node_unlock_hint`、`node_verify_revision`、Real `node_supervisor`）與 `checkpointed_workflow`（`SqliteSaver`） | Phase 4 串接前端互動與弱點資料庫 |
+| [main.py](../main.py) | ✅ 運作中 | FastAPI 精簡應用入口，掛載 `CORSMiddleware`、`GET /` 健康檢查與 `essays`、`dashboard` 子路由 | 已完成 Phase 4 模組化拆解 |
+| [models/schemas.py](../models/schemas.py) | ✅ 運作中 | 定義 `EssaySubmission`、`DiagnosticEdit`、`CefrProfile`、`ChinglishInsight`、`AgentTraceEvent`、`ScaffoldingResponse`、`SessionStateResponse`、`VerificationOutcome` 及 Dashboard 查詢模型（`RadarAxisMetric`、`CefrTrendPoint`、`EssayHistoryItem`、`DashboardSummaryResponse`） | 視 Phase 5 Stretch Goals 按需擴充 |
+| [core/graph.py](../core/graph.py) | ✅ 運作中 | LangGraph 6 節點條件路由狀態機（`route_action`、`node_unlock_hint`、`node_verify_revision`、Real `node_supervisor`）與 `checkpointed_workflow`（`SqliteSaver`） | 已與弱點資料庫及前端串接 |
 | [services/scaffolding_service.py](../services/scaffolding_service.py) | ✅ 運作中 | Delegation Fence 遮罩（`apply_delegation_fence`）、Layer 3 ERRANT 改寫驗證（`verify_student_revision`）與蘇格拉底回饋生成（`build_socratic_feedback`） | 已完成 Phase 3C 實作 |
 | [services/grammar_service.py](../services/grammar_service.py) | ✅ 運作中 | 純確定性 `spaCy (en_core_web_sm)` + `ERRANT` 模組，提供 `extract_edits` 計算結構化 `DiagnosticEdit`（`_apply_dummy_corrections` 保留供 `MockLLMProvider` 離線測試使用） | 已與 LLM 呼叫完全解耦 |
-| [services/llm_service.py](../services/llm_service.py) | ✅ 運作中 | 統一 LLM 閘道：支援 `mock`、`gemini`（`google-genai`）與 `openai_compatible`、429 指數退避重試／Fallback、`.env` 安全載入與 Token／延遲日誌 | 視 Phase 3C 需要擴充多輪對話訊息介面 |
+| [services/llm_service.py](../services/llm_service.py) | ✅ 運作中 | 統一 LLM 閘道：支援 `mock`、`gemini`（`google-genai`）與 `openai_compatible`、429 指數退避重試／Fallback、`.env` 安全載入與 Token／延遲日誌 | 視 Phase 5 Baseline 需要擴充單一模型對照呼叫做用 |
 | [services/majority_voting.py](../services/majority_voting.py) | ✅ 運作中 | Edit-level Majority Voting（`k=1..5` 取樣共識、過濾少數派過度改寫、重疊 Span 仲裁與 `vote_ratio` 標註） | 已接通 `node_grammar_diagnostics` |
 | [services/rag_service.py](../services/rag_service.py) | ✅ 運作中 | 持久化 ChromaDB 混合檢索（Cosine 相似度＋ERRANT 代碼 Metadata 加權，支援 `onnx` 與離線 `local_hash` 雙集合隔離） | 已接通 `node_chinglish_analysis` |
 | [services/cefr_service.py](../services/cefr_service.py) | ✅ 運作中 | 以唯讀 SQLite CTE 批次查詢 `word_cefr_minified.db`，計算 A1–C2 分布、B2+ 比例與未收錄詞彙 | 已完成確定性實作 |
+| [services/db_service.py](../services/db_service.py) | ✅ 運作中 | SQLite 個人學習歷程持久化（`essay_records` + `errant_events`），提供六大 ERRANT 弱點雷達彙總、CEFR B2+ 趨勢與 session 進度同步 | 視 Stretch Goal B (`py-fsrs`) 擴充複習排程表 |
+| [routers/essays.py](../routers/essays.py) | ✅ 運作中 | 實作 `POST /api/v1/submit_essay`、`/api/v1/sessions*` 端點並自動寫入與更新 `db_service` 學習紀錄 | 已完成 Phase 4 拆分 |
+| [routers/dashboard.py](../routers/dashboard.py) | ✅ 運作中 | 實作 `GET /api/v1/dashboard/summary` 與 `GET /api/v1/dashboard/history` 查詢個人 ERRANT 雷達與 CEFR 趨勢 | 已完成 Phase 4 拆分 |
+| [frontend/](../frontend/) | ✅ 運作中 | **React + Vite + TypeScript** 前端（`HighlightedEssay`、`ScaffoldingPanel`、`CefrMiniCard`、`AgentTraceDrawer`、`DashboardView` + Recharts 圖表） | Phase 6 增加 Demo 快取／範例切換防呆 |
 | [scripts/download_cefr_db.py](../scripts/download_cefr_db.py) | ✅ 運作中 | 自動下載並驗證 `Words-CEFR-Dataset` SQLite 檔案至 `data/word_cefr_minified.db` | 可視需求擴充其他語料下載 |
 | [scripts/check_llm_connection.py](../scripts/check_llm_connection.py) | ✅ 運作中 | 使用單一樣本安全檢查 `.env` LLM 連線、延遲與 Token 用量（不印出任何金鑰） | 手動驗收輔助工具 |
 | [scripts/ingest_icnale.py](../scripts/ingest_icnale.py) | ✅ 運作中 | 匯入台灣中式英文種子語料（`data/chinglish_seed_patterns.json`）與可選下載之 ICNALE `*TWN*.txt`/`.tsv` 至 ChromaDB | 支援後續完整語料一鍵擴充 |
-| [routers/__init__.py](../routers/__init__.py) | ⏳ 預留空套件 | 僅含 docstring，尚未定義子路由 | Phase 4 建立 `essays.py`、`dashboard.py` 等模組 |
-| [tests/](../tests/) | ✅ 運作中 | `pytest` 單元與整合測試（含 `conftest.py` 離線防護與 `test_delegation_fence.py` 等 40 項測試） | Phase 4–5 補上 `db_service` 與 Baseline 測試 |
+| [tests/](../tests/) | ✅ 運作中 | `pytest` 單元與整合測試（含 `conftest.py` 離線與臨時 DB 隔離、`test_db_service.py`、`test_dashboard_api.py` 等 49 項測試） | Phase 5 補上 Baseline 評估測試 |
 
 ---
 
@@ -53,17 +56,17 @@ ielts-scaffolding-coach/
 ├── models/
 │   └── schemas.py              # [現有] Pydantic Request/Response 模型
 ├── routers/
-│   ├── __init__.py             # [現有] 預留路由套件
-│   ├── essays.py               # [規劃 Phase 4] 草稿送出與多輪鷹架驗證端點
-│   └── dashboard.py            # [規劃 Phase 4] 個人弱點統計與歷史查詢端點
+│   ├── __init__.py             # [現有] 匯出 essays 與 dashboard 路由模組
+│   ├── essays.py               # [現有] 草稿送出與多輪 Delegation Fence 端點
+│   └── dashboard.py            # [現有] 個人 ERRANT 雷達與 CEFR 趨勢端點
 ├── services/
 │   ├── grammar_service.py      # [現有] ERRANT + spaCy 確定性診斷服務
 │   ├── cefr_service.py         # [現有] Words-CEFR SQLite 詞彙分級
-    ├── llm_service.py          # [現有] 統一 LLM 工廠、Fallback 與 Token 日誌
-    ├── majority_voting.py      # [現有] Edit-level Majority Voting 共識投票服務
-    ├── rag_service.py          # [現有] ICNALE + ChromaDB 中式英文檢索
-    ├── scaffolding_service.py  # [現有] Delegation Fence 遮罩與 Layer 3 改寫驗證
-    └── db_service.py           # [規劃 Phase 4] SQLite 個人學習紀錄持久化
+│   ├── llm_service.py          # [現有] 統一 LLM 工廠、Fallback 與 Token 日誌
+│   ├── majority_voting.py      # [現有] Edit-level Majority Voting 共識投票服務
+│   ├── rag_service.py          # [現有] ICNALE + ChromaDB 中式英文檢索
+│   ├── scaffolding_service.py  # [現有] Delegation Fence 遮罩與 Layer 3 改寫驗證
+│   └── db_service.py           # [現有] SQLite 個人學習紀錄持久化與統計彙總
 ├── scripts/
 │   ├── download_cefr_db.py     # [現有] Words-CEFR SQLite 下載與 Schema 驗證腳本
 │   ├── check_llm_connection.py # [現有] 單樣本 LLM API 連線安全檢查腳本
@@ -71,10 +74,17 @@ ielts-scaffolding-coach/
 ├── data/
 │   ├── chinglish_seed_patterns.json  # [現有] 16 筆台灣中式英文種子對照語料（已納入 git）
 │   ├── word_cefr_minified.db         # [本機下載] Words-CEFR SQLite（gitignore）
+│   ├── checkpoints.sqlite            # [本機生成] LangGraph Checkpointer（gitignore）
+│   ├── learning_history.sqlite       # [本機生成] 個人學習歷程 SQLite（gitignore）
 │   ├── chroma/                       # [本機生成] ChromaDB 向量庫（gitignore）
 │   └── icnale/                       # [選填下載] 官網 ICNALE 原始檔目錄（gitignore）
-├── tests/                      # [現有] pytest 單元與整合測試
-├── frontend/                   # [規劃 Phase 4] React + Vite + TypeScript 網頁前端
+├── tests/                      # [現有] pytest 單元與整合測試（49 項）
+├── frontend/                   # [現有] React + Vite + TypeScript 網頁前端
+│   └── src/
+│       ├── api/client.ts       # 後端 REST API 封裝
+│       ├── types/api.ts        # 與 models/schemas.py 對齊之 TypeScript 型別
+│       ├── data/sampleDrafts.ts# 台灣中式英文範例草稿
+│       └── components/         # HighlightedEssay、ScaffoldingPanel、CefrMiniCard、AgentTraceDrawer、DashboardView
 ├── docs/                       # [現有] 規格、進度、架構與決策日誌
 └── .agents/skills/             # [現有] project-sync 與 dev-verify 工作流
 ```
@@ -136,17 +146,22 @@ flowchart TD
   - `original_essay: str`, `grammar_errors: list[str]`, `diagnostic_edits: list[dict]`, `cefr_profile: dict`, `chinglish_insights: list[dict]`, `agent_trace: list[dict]`, `ielts_feedback: str`
   - 多輪狀態機欄位：`action: str`（`"diagnose" | "request_hint" | "verify_revision"`）、`target_edit_id: str | None`、`student_revision: str | None`、`reference_essay: str`、`last_verification: dict | None`
 - **API Schemas**（定義於 [models/schemas.py](../models/schemas.py)）：
-  - `EssaySubmission(original_essay: str)`、`SessionStartRequest(original_essay: str)`、`HintRequest(target_edit_id: str)`、`RevisionVerifyRequest(target_edit_id: str, student_revision: str)`
+  - `EssaySubmission(original_essay: str, user_id: str = "default_learner")`、`SessionStartRequest(original_essay: str, user_id: str = "default_learner")`、`HintRequest(target_edit_id: str)`、`RevisionVerifyRequest(target_edit_id: str, student_revision: str)`
   - `DiagnosticEdit(edit_id: str, start_char: int, end_char: int, token_start: int, token_end: int, original_text: str, suggestion: str | None, errant_code: str, vote_ratio: str | None, chinglish_explanation: str | None, scaffolding_hint: str | None, hint_tier: Literal[1, 2, 3], resolved: bool)`
   - `CefrProfile(total_tokens: int, matched_tokens: int, coverage_ratio: float, level_counts: dict[str, int], unique_level_counts: dict[str, int], b2_plus_ratio: float, advanced_words: list[str], unknown_words: list[str], lookup_latency_ms: float)`
   - `ChinglishInsight(edit_id: str, errant_code: str, pattern_id: str, title_zh: str, l1_transfer_explanation: str, scaffolding_hint: str, learner_example: str, native_example: str, source: str, similarity_score: float)`
   - `AgentTraceEvent(step_name: str, module_type: Literal["deterministic", "llm", "rag"], summary: str, latency_ms: float, token_usage: dict[str, int] | None)`
   - `VerificationOutcome(target_edit_id: str, passed: bool, remaining_error_codes: list[str], message: str)`
   - `ScaffoldingResponse(...)`（單輪回傳）與 `SessionStateResponse(thread_id: str, original_essay: str, scaffolding_stage: Literal["layer_1", "layer_2", "layer_3_complete"], ..., resolved_count: int, total_edits: int, reference_essay: str | None, last_verification: VerificationOutcome | None)`（多輪 Delegation Fence 遮罩後回傳）
+  - **Dashboard API Schemas**（`GET /api/v1/dashboard/summary`、`GET /api/v1/dashboard/history`）：
+    - `RadarAxisMetric(category: str, label: str, count: int, ratio: float)`（固定六軸：`VERB_SVA`、`NOUN_DET`、`CONJ_DISCOURSE`、`PREP_COLLOC`、`ORTH_SPELL`、`OTHER`）
+    - `CefrTrendPoint(record_id: int, thread_id: str | None, created_at: str, label: str, word_count: int, b2_plus_ratio: float, total_edits: int, resolved_count: int, level_counts: dict[str, int])`
+    - `EssayHistoryItem(id: int, thread_id: str | None, created_at: str, essay_excerpt: str, word_count: int, total_edits: int, resolved_count: int, scaffolding_stage: str, b2_plus_ratio: float, errant_codes: list[str])`
+    - `DashboardSummaryResponse(user_id: str, total_essays: int, total_errors: int, total_resolved: int, resolution_rate: float, average_b2_plus_ratio: float, errant_code_counts: dict[str, int], radar_metrics: list[RadarAxisMetric], aggregate_cefr_counts: dict[str, int], cefr_trend: list[CefrTrendPoint], recent_essays: list[EssayHistoryItem])`
 
-### B. 下一階段規劃草案（Planned Draft — Phase 4 逐步演進）
+### B. 下一階段規劃草案（Planned Draft — Phase 5 逐步演進）
 
 > [!NOTE]
-> 以下型別為規劃參考，尚未寫入程式碼；實際實作時應透過向後相容的欄位擴充或新端點（如 `/api/v1/dashboard`）導入，並於實作後更新上方「目前已實作契約」。
+> 以下型別為規劃參考，尚未寫入程式碼；實際實作時應透過向後相容的欄位擴充或新端點導入，並於實作後更新上方「目前已實作契約」。
 
-- **使用者弱點歷史查詢參數**：`user_id`、`history_records`（歷次作文 ERRANT 錯誤類別統計與 CEFR B2+ 趨勢）
+- **Phase 5 Stretch Goals**：`StanceAnalysis`（Hedges / Boosters / Self-mention 立場標記檢核）與 `ReviewScheduleItem`（FSRS-6 錯題排程）

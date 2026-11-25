@@ -1,1 +1,5 @@
-"""FastAPI routers package reserved for modular endpoints in future phases."""
+"""FastAPI routers package for essays, sessions, and diagnostic dashboard."""
+
+from routers import dashboard, essays
+
+__all__ = ["dashboard", "essays"]

@@ -33,6 +33,12 @@
 - **背景與決策**：將 LLM 取樣投票邏輯獨立置於 `services/majority_voting.py`，使 `services/grammar_service.py` 維持 100% 純確定性且可獨立測試；所有模型呼叫統一經過 `services/llm_service.py`（含 `mock`、`gemini`、`openai_compatible` 與 429 指數退避／Fallback）。同時在 `tests/conftest.py` 透過 `autouse` fixture 強制將測試環境鎖定為 `LLM_PROVIDER=mock`，確保即使本機 `.env` 已填入真實金鑰，執行 `pytest` 也不會誤耗外部 API 免費配額。
 - **影響**：開發期可在零 API 成本下驗證多數決演算法與 429 Fallback 狀態機；實機連線測試則透過 `scripts/check_llm_connection.py`（單樣本）按需執行。
 
+### ADR-006：SQLite 雙表學習歷程設計、六軸 ERRANT 雷達分類與全端 Delegation Fence UI
+- **日期**：2026-11-25
+- **狀態**：已定案 (Accepted)
+- **背景與決策**：在 `services/db_service.py` 建立 `essay_records`（依 `thread_id` Upsert 並追蹤 `resolved_count` 與 `scaffolding_stage`）與 `errant_events`（正規化紀錄每次 ERRANT 代碼與固定六大弱點軸線：`VERB_SVA`、`NOUN_DET`、`CONJ_DISCOURSE`、`PREP_COLLOC`、`ORTH_SPELL`、`OTHER`），確保即使單筆作文只有少數錯誤也能即時繪製完整的 Diagnostic Radar 圖表。後端端點拆分為 `routers/essays.py` 與 `routers/dashboard.py` 並於 `main.py` 掛載 `CORSMiddleware`。前端採用 React 18 + Vite + TypeScript + Recharts，並將 Delegation Fence 原則落實到介面設計——嚴禁提供一鍵全文改寫或顯示全部解答按鈕，僅在 `scaffolding_stage === "layer_3_complete"` 時顯示解鎖後的參考範文對照。
+- **影響**：學習者可跨輪保存進度並從 Diagnostic Dashboard 一鍵跳回尚未完成的 LangGraph Checkpointed session；所有端到端資料契約皆透過 `pytest` 與 `tsc -b && vite build` 雙重把關。
+
 ---
 
 ## 2. Technical Challenges & Solutions（開發難題與解法 — Final Demo 素材）
@@ -74,6 +80,13 @@
 - **解決方案 (Solution)**：保留無狀態的 `core.graph.app = build_workflow(checkpointer=None)` 供單輪相容呼叫，並為 `/api/v1/sessions*` 實作 `checkpointed_workflow()` context manager（管理 `SqliteSaver` 與連線釋放）；於 `services/scaffolding_service.py` 實作 `apply_delegation_fence`，在輸出 API 回應時依 `hint_tier`（1/2/3）與 `resolved` 強制遮罩未解鎖項目的 `suggestion`、`native_example` 與整篇 `reference_essay`。
 - **Demo 展示亮點 (Talking Point)**：Delegation Fence 不只是 prompt 話術，而是寫在後端 API 邊界的確定性安全閥——就算打開瀏覽器 Network 面板封包，Layer 1/2 階段也絕對看不到解答與參考範文，直到 ERRANT 驗證學生親手改寫通過才逐項解鎖。
 
+### SQLite 測試庫隔離與句內零寬度（Insertion）錯誤高亮渲染
+- **日期**：2026-11-25
+- **問題現象 (Symptom)**：導入 `services/db_service.py` 寫入 `data/learning_history.sqlite` 後，不同測試案例若共用預設檔案路徑會造成 Dashboard 統計數字相互汙染；同時在前端句內高亮元件中，缺漏字詞（例如 `M:DET`、`M:PUNCT`）在原文對應的字元範圍為 `start_char === end_char`（零長度 Span），若直接套用一般 `<mark>` 切片將看不見任何可點擊元素。
+- **根因分析 (Root Cause)**：既有 `tests/conftest.py` 僅隔離了 ChromaDB 與 LangGraph Checkpointer，未對學習歷程 SQLite 路徑做函式級別（function-scoped）隔離；前端切片邏輯則必須同時處理一般字元區間與零寬度插入點。
+- **解決方案 (Solution)**：於 `tests/conftest.py` 透過 `tmp_path` 為每個測試案例設定獨立的 `LEARNING_HISTORY_DB` 環境變數；並在 `frontend/src/components/HighlightedEssay.tsx` 依 `start_char` 排序並區分 `start === end` 情節，於精準字元偏移位置渲染可點擊的 `[+ 缺漏詞]` 行內按鈕（通過 Layer 3 驗證後顯示 `+ {suggestion}`）。
+- **Demo 展示亮點 (Talking Point)**：前端句內互動不僅支援替換與冗餘字刪除，連「漏字／漏標點」都能精準定位並觸發三層鷹架，且本地測試全程在記憶體／臨時檔案隔離環境跑完、零汙染與零 API 消耗。
+
 ---
 
 ## 3. Baseline Evaluation & Experiments（量化實測區）
@@ -101,6 +114,7 @@
 
 ## 5. Session Change Log（交接變更日誌）
 
+- **2026-11-25（Phase 4 完成）**：建立 `services/db_service.py`（SQLite 學習歷程雙表、`classify_errant_category` 六大雷達分類、CEFR 趨勢與 session 進度同步）；擴充 `models/schemas.py` 新增 `user_id` 與 Dashboard 查詢模型；將 API 端點拆分為 `routers/essays.py` 與 `routers/dashboard.py`，並於 `main.py` 掛載 `CORSMiddleware`；於 `frontend/` 建置 **React + Vite + TypeScript + Recharts** 全端應用（`HighlightedEssay`、`ScaffoldingPanel`、`CefrMiniCard`、`AgentTraceDrawer`、`DashboardView`，嚴格落實無一鍵全文改寫之 Delegation Fence）；更新 `tests/conftest.py` 隔離 `LEARNING_HISTORY_DB` 並新增 `tests/test_db_service.py`、`tests/test_dashboard_api.py`（`pytest` 49/49 全數通過、LangGraph 離線冒煙通過、`cd frontend; npm run build` 通過）。
 - **2026-11-25（Phase 3C 完成 / Phase 3 收尾）**：安裝 `langgraph-checkpoint-sqlite`（`3.1.3`）；實作 `services/scaffolding_service.py`（三層 Delegation Fence 強制遮罩、片段與整句 ERRANT 改寫驗證、蘇格拉底引導回饋）；升級 `core/graph.py` 支援條件路由（`route_action`、`node_unlock_hint`、`node_verify_revision`、`node_supervisor`）與 `checkpointed_workflow()`（`SqliteSaver`），並保留無狀態 `app` 向後相容；於 `main.py` 新增 `/api/v1/sessions*` 多輪互動端點；新增 `tests/test_delegation_fence.py` 與更新 `tests/conftest.py`（40/40 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25（Phase 3B 完成）**：安裝 `chromadb`（`1.5.9`）並建立 16 筆台灣中式英文種子語料（`data/chinglish_seed_patterns.json`）；實作 `services/rag_service.py`（持久化 ChromaDB、離線 `local_hash` / `onnx` 雙模式集合隔離與 ERRANT 混合重排序）與 `scripts/ingest_icnale.py`（支援未來 ICNALE `*TWN*.txt`/`.tsv` 匯入）；擴充 `models/schemas.py`（`ChinglishInsight`、`DiagnosticEdit` 提示欄位、`ScaffoldingResponse.chinglish_insights`），並以真實 ChromaDB RAG 取代 `core/graph.py` 中的 `node_chinglish_analysis` stub；新增 `tests/test_rag_service.py`（36/36 `pytest` 全數通過，LangGraph 離線冒煙測試 4/4 精準命中）。
 - **2026-11-25（Phase 3A 完成）**：安裝 `python-dotenv` 與 `google-genai` 至 `.venv` 並新增 `.env.example`；實作統一 LLM 閘道 `services/llm_service.py`（支援 `mock`、`gemini`、`openai_compatible`、429 指數退避重試／Fallback、Token 與延遲日誌）；實作解耦的 Edit-level Majority Voting（`services/majority_voting.py`）與 `AgentTraceEvent` 遙測欄位；整合至 `core/graph.py`、`main.py` 並新增 `scripts/check_llm_connection.py`；建立 `tests/conftest.py` 配額保護與 `tests/test_llm_service.py`、`tests/test_majority_voting.py`（31/31 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。

@@ -15,6 +15,12 @@ class EssaySubmission(BaseModel):
     """Request payload containing the user's draft English essay."""
 
     original_essay: str = Field(..., description="使用者輸入的英文作文草稿")
+    user_id: str = Field(
+        default="default_learner",
+        min_length=1,
+        max_length=64,
+        description="本地學習者識別碼",
+    )
 
 
 class DiagnosticEdit(BaseModel):
@@ -139,6 +145,12 @@ class SessionStartRequest(BaseModel):
     """Request payload to start a checkpointed 3-layer Delegation Fence session."""
 
     original_essay: str = Field(..., description="學生提交的原始雅思作文草稿")
+    user_id: str = Field(
+        default="default_learner",
+        min_length=1,
+        max_length=64,
+        description="本地學習者識別碼",
+    )
 
 
 class HintRequest(BaseModel):
@@ -193,4 +205,79 @@ class SessionStateResponse(BaseModel):
     last_verification: VerificationOutcome | None = Field(
         default=None,
         description="最近一次學生改寫驗證結果",
+    )
+
+
+class RadarAxisMetric(BaseModel):
+    """Single ERRANT weakness axis aggregated for the diagnostic radar chart."""
+
+    category: str = Field(..., description="標準化 ERRANT 六大弱點分類鍵值")
+    label: str = Field(..., description="雷達圖軸線顯示名稱")
+    count: int = Field(0, ge=0, description="該分類累計錯誤次數")
+    ratio: float = Field(0.0, ge=0.0, le=1.0, description="佔總錯誤次數比例")
+
+
+class CefrTrendPoint(BaseModel):
+    """Per-essay CEFR and error-resolution snapshot for longitudinal trend charts."""
+
+    record_id: int = Field(..., description="學習紀錄主鍵 ID")
+    thread_id: str | None = Field(default=None, description="對應的鷹架 session ID")
+    created_at: str = Field(..., description="UTC ISO 建立時間")
+    label: str = Field(..., description="時間序標籤，例如 #1、#2")
+    word_count: int = Field(0, ge=0, description="作文總詞彙數")
+    b2_plus_ratio: float = Field(0.0, ge=0.0, le=1.0, description="B2+ 高階詞彙比例")
+    total_edits: int = Field(0, ge=0, description="偵測出的錯誤總數")
+    resolved_count: int = Field(0, ge=0, description="自主修正通過數")
+    level_counts: dict[str, int] = Field(
+        default_factory=_empty_cefr_counts,
+        description="該篇作文 A1–C2 詞彙分布",
+    )
+
+
+class EssayHistoryItem(BaseModel):
+    """Summary row for a persisted essay diagnosis record."""
+
+    id: int = Field(..., description="學習紀錄主鍵 ID")
+    thread_id: str | None = Field(default=None, description="鷹架練習執行緒 ID")
+    created_at: str = Field(..., description="UTC ISO 建立時間")
+    essay_excerpt: str = Field(..., description="作文草稿摘要")
+    word_count: int = Field(0, ge=0, description="總詞彙數")
+    total_edits: int = Field(0, ge=0, description="偵測出的錯誤總數")
+    resolved_count: int = Field(0, ge=0, description="自主修正通過數")
+    scaffolding_stage: str = Field(..., description="目前 Delegation Fence 階段")
+    b2_plus_ratio: float = Field(0.0, ge=0.0, le=1.0, description="B2+ 高階詞彙比例")
+    errant_codes: list[str] = Field(
+        default_factory=list,
+        description="該篇偵測到的 ERRANT 錯誤代碼列表",
+    )
+
+
+class DashboardSummaryResponse(BaseModel):
+    """Aggregated ERRANT weakness radar, CEFR stats, and recent essay history."""
+
+    user_id: str = Field(..., description="本地學習者識別碼")
+    total_essays: int = Field(0, ge=0, description="累計提交作文篇數")
+    total_errors: int = Field(0, ge=0, description="累計偵測錯誤總數")
+    total_resolved: int = Field(0, ge=0, description="累計自主驗證修正數")
+    resolution_rate: float = Field(0.0, ge=0.0, le=1.0, description="錯誤自主解決率")
+    average_b2_plus_ratio: float = Field(0.0, ge=0.0, le=1.0, description="平均 B2+ 詞彙比例")
+    errant_code_counts: dict[str, int] = Field(
+        default_factory=dict,
+        description="各 ERRANT 原始錯誤代碼累計次數",
+    )
+    radar_metrics: list[RadarAxisMetric] = Field(
+        default_factory=list,
+        description="六大 ERRANT 弱點維度雷達圖統計",
+    )
+    aggregate_cefr_counts: dict[str, int] = Field(
+        default_factory=_empty_cefr_counts,
+        description="歷次作文累計 A1–C2 詞彙分布",
+    )
+    cefr_trend: list[CefrTrendPoint] = Field(
+        default_factory=list,
+        description="最近作文之 CEFR 與自主修正趨勢",
+    )
+    recent_essays: list[EssayHistoryItem] = Field(
+        default_factory=list,
+        description="最近提交作文紀錄清單（由新到舊）",
     )

@@ -2,23 +2,25 @@
 
 ## Current Status Dashboard
 
-- **Current Phase**: `Phase 4 — 持久化儲存與全端網頁介面 (Persistence & Full-Stack Web UI)`（準備開始；Phase 3 已完成）
+- **Current Phase**: `Phase 5 — 量化基準驗證與進階功能 (Baseline Evaluation & Stretch Goals)`（Phase 4 已完成）
 - **Last Updated**: `2026-11-25`
 - **Completed Baseline**:
-  - FastAPI 應用程式入口（`main.py`）：提供單輪 `POST /api/v1/submit_essay` 與多輪狀態機端點 `POST /api/v1/sessions`、`GET /api/v1/sessions/{thread_id}`、`POST /api/v1/sessions/{thread_id}/hint`、`POST /api/v1/sessions/{thread_id}/verify`
-  - Pydantic I/O Schema（`models/schemas.py`：`DiagnosticEdit`、`CefrProfile`、`ChinglishInsight`、`AgentTraceEvent`、`ScaffoldingResponse`、`SessionStateResponse`、`VerificationOutcome`）
+  - 模組化 FastAPI 入口（`main.py`）與 CORS 中介軟體：拆分 `routers/essays.py`（`/api/v1/submit_essay`、`/api/v1/sessions*`）與 `routers/dashboard.py`（`/api/v1/dashboard/summary`、`/api/v1/dashboard/history`）
+  - Pydantic I/O Schema（`models/schemas.py`：含 `DiagnosticEdit`、`CefrProfile`、`ChinglishInsight`、`AgentTraceEvent`、`SessionStateResponse`、`VerificationOutcome` 與 Dashboard 統計契約 `RadarAxisMetric`、`CefrTrendPoint`、`EssayHistoryItem`、`DashboardSummaryResponse`）
   - LangGraph 6 節點條件路由狀態機（`core/graph.py`）：整合 Majority Voting + ERRANT、Words-CEFR、ChromaDB Chinglish RAG、三層 Delegation Fence（`node_unlock_hint`、`node_verify_revision`）、Socratic Supervisor 與 `SqliteSaver` 持久化 Checkpointer
+  - SQLite 個人學習歷程持久化（`services/db_service.py`：`essay_records` + `errant_events`、六大 ERRANT 弱點雷達分類、CEFR B2+ 趨勢與自主解決率統計）
   - 統一 LLM 閘道（`services/llm_service.py`）、Edit-level Majority Voting（`services/majority_voting.py`）、ChromaDB RAG（`services/rag_service.py` + 16 筆種子語料）、Delegation Fence 控制層（`services/scaffolding_service.py`）、ERRANT 診斷（`services/grammar_service.py`）與 Words-CEFR SQLite（`services/cefr_service.py`）
-  - `pytest` 單元與 API 整合測試套件（40 項全數通過，由 `tests/conftest.py` 隔離 LLM 配額、ChromaDB 與 SQLite Checkpoint 測試庫）
-  - Windows `.venv`（Python 3.11.9）已就緒且套件可正常匯入
-- **Active Focus**: 啟動 Phase 4：建立使用者學習紀錄持久化（`services/db_service.py`）、依職責拆分 `routers/` 並初始化 `frontend/`（React + Vite + TypeScript）。
+  - React + Vite + TypeScript 全端網頁介面（`frontend/`）：句內高亮點擊互動（含插入型 Span）、嚴格無一鍵代寫的 Delegation Fence 三層漸進解鎖面板、Words-CEFR 分級卡、Recharts Diagnostic Dashboard（6 軸雷達圖 + CEFR 分級/趨勢圖 + 歷史練習恢復）與可折疊 Agent Trace 檢視器
+  - `pytest` 單元與 API 整合測試套件（49 項全數通過，由 `tests/conftest.py` 隔離 LLM 配額、ChromaDB、SQLite Checkpoint 與學習歷程測試庫）與 `frontend` `npm run build` 通過
+  - Windows `.venv`（Python 3.11.9）與 Node.js 環境均已就緒
+- **Active Focus**: 啟動 Phase 5：準備 ICNALE 台灣大學生作文抽樣（`n=20`）Baseline 對比實驗腳本與評估指標。
 - **Blockers / Risks**:
   - 尚未下載／置入官方 `ICNALE` 原始語料檔案至 `data/icnale/`（目前已完成 `chinglish_seed_patterns.json` 與 `scripts/ingest_icnale.py`，將於 Phase 5 Baseline 實驗前下載匯入）。
   - 開發期免費層 API 具 RPM/RPD 限制，實機測試須以 `scripts/check_llm_connection.py --samples 1` 控管配額，自動化測試一律維持 Mock。
 - **Immediate Next Tasks (Top 3)**:
-  1. 建立 `services/db_service.py`（SQLite 持久化儲存使用者歷次作文、ERRANT 錯誤分布與 CEFR 趨勢），並將端點拆分至 `routers/essays.py`、`routers/dashboard.py` 與掛載 CORS。
-  2. 在 `frontend/` 初始化 **React + Vite + TypeScript** 前端專案，實作句內高亮點擊、Delegation Fence 三層解鎖介面。
-  3. 實作前端 Diagnostic Dashboard（歷次 ERRANT 弱點雷達圖＋CEFR 詞彙統計）與可折疊的幕後 Agent Trace 檢視器。
+  1. 匯入官方 `ICNALE` 台灣作文資料至 `data/icnale/` 並執行 `scripts/ingest_icnale.py` 擴充向量庫。
+  2. 撰寫 Phase 5 Baseline 評估腳本（抽樣 `n=20` 對比本混合系統 vs 單一 LLM），將量化結果寫入 `docs/DEVLOG.md`。
+  3. 視進度推進 Stretch Goal A（IELTS 學術語域與立場標記檢核）或 Stretch Goal B（`py-fsrs` 錯題複習排程）。
 
 ---
 
@@ -59,13 +61,13 @@
 
 ---
 
-### Phase 4: Persistence & Full-Stack Web UI（第 5–6 週）— ⏳ 待開始
-- [ ] 建立 SQLite 資料庫層（`services/db_service.py` 或類似模組），持久化儲存使用者歷次作文、ERRANT 錯誤分布與 CEFR 趨勢
-- [ ] 依職責拆分 `routers/`（如 `routers/essays.py`、`routers/dashboard.py`），維持 `main.py` 精簡
-- [ ] 在 `frontend/` 初始化 **React + Vite + TypeScript** 前端專案並串接後端 API：
-  - 草稿編輯器與**句內錯誤高亮點擊互動**
-  - **Delegation Fence 三層漸進解鎖介面**（確認無直接全文改寫按鈕）
-  - **Diagnostic Dashboard**：歷次 ERRANT 弱點雷達圖 + 詞彙分級統計
+### Phase 4: Persistence & Full-Stack Web UI（第 5–6 週）— ✅ 已完成
+- [x] 建立 SQLite 資料庫層（`services/db_service.py`），持久化儲存使用者歷次作文、ERRANT 錯誤分布與 CEFR 趨勢
+- [x] 依職責拆分 `routers/`（`routers/essays.py`、`routers/dashboard.py`）並掛載 CORS，維持 `main.py` 精簡
+- [x] 在 `frontend/` 初始化 **React + Vite + TypeScript** 前端專案並串接後端 API：
+  - 草稿編輯器與**句內錯誤高亮點擊互動**（支援替換、刪除與零寬度插入點標記）
+  - **Delegation Fence 三層漸進解鎖介面**（嚴格確認無一鍵全文改寫按鈕）
+  - **Diagnostic Dashboard**：歷次 ERRANT 弱點雷達圖 + 詞彙分級統計與 B2+ 趨勢圖 + 歷史紀錄恢復練習
   - 可折疊的 **幕後 Agent Trace 檢視器**（顯示 Majority Voting 過濾紀錄、ERRANT 標籤、RAG 檢索來源）
 
 > **驗收標準**：使用者可在瀏覽器完成「貼上草稿 → 點擊高亮錯誤 → 經 3 層引導完成自主修正 → 查看雷達圖與 Agent Trace」完整流程，且前端 `npm run build` 通過。
