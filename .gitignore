@@ -1,0 +1,26 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Editor and IDE directories
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Common dependencies and build outputs
+node_modules/
+dist/
+build/
+.venv/
+venv/
+__pycache__/
+*.pyc
