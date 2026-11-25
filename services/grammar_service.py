@@ -7,6 +7,8 @@ import re
 import errant
 import spacy
 
+from models.schemas import DiagnosticEdit
+
 logger = logging.getLogger(__name__)
 
 _SVA_VERB_MAP: dict[str, str] = {
@@ -109,25 +111,70 @@ def _apply_dummy_corrections(text: str) -> str:
     return corrected
 
 
-def analyze_grammar(text: str) -> list[str]:
-    """Extract ERRANT grammar error codes by comparing text against dummy corrections."""
-    if not text or not text.strip():
+def _resolve_char_span(
+    orig_doc, original_text: str, o_start: int, o_end: int, o_toks
+) -> tuple[int, int]:
+    """Resolve character-level start/end offsets in original_text for an ERRANT edit."""
+    if o_start < o_end:
+        return o_toks.start_char, o_toks.end_char
+    if o_start < len(orig_doc):
+        idx = orig_doc[o_start].idx
+        return idx, idx
+    end_idx = len(original_text)
+    return end_idx, end_idx
+
+
+def extract_edits(original_text: str, corrected_text: str) -> list[DiagnosticEdit]:
+    """Compare original and corrected text via ERRANT and return structured edits."""
+    if not original_text or not original_text.strip():
         return []
 
-    corrected_text = _apply_dummy_corrections(text)
     annotator = get_annotator()
-
-    orig_doc = annotator.parse(text)
-    cor_doc = annotator.parse(corrected_text)
+    orig_doc = annotator.parse(original_text, tokenise=True)
+    cor_doc = annotator.parse(corrected_text, tokenise=True)
 
     alignment = annotator.align(orig_doc, cor_doc)
     edits = annotator.merge(alignment)
 
-    error_codes: list[str] = []
-    for edit in edits:
+    diagnostic_edits: list[DiagnosticEdit] = []
+    for idx, edit in enumerate(edits, start=1):
         classified = annotator.classify(edit)
         target_edit = classified if classified is not None else edit
-        error_codes.append(target_edit.type)
+        start_char, end_char = _resolve_char_span(
+            orig_doc,
+            original_text,
+            target_edit.o_start,
+            target_edit.o_end,
+            target_edit.o_toks,
+        )
+        diagnostic_edits.append(
+            DiagnosticEdit(
+                edit_id=f"edit_{idx}",
+                start_char=start_char,
+                end_char=end_char,
+                token_start=target_edit.o_start,
+                token_end=target_edit.o_end,
+                original_text=original_text[start_char:end_char],
+                suggestion=target_edit.c_str,
+                errant_code=target_edit.type,
+            )
+        )
 
-    logger.info("ERRANT detected %d edit(s): %s", len(error_codes), error_codes)
-    return error_codes
+    return diagnostic_edits
+
+
+def analyze_grammar_detailed(text: str) -> list[DiagnosticEdit]:
+    """Run dummy corrections and extract structured ERRANT diagnostic edits."""
+    if not text or not text.strip():
+        return []
+
+    corrected_text = _apply_dummy_corrections(text)
+    diagnostic_edits = extract_edits(text, corrected_text)
+    error_codes = [edit.errant_code for edit in diagnostic_edits]
+    logger.info("ERRANT detected %d edit(s): %s", len(diagnostic_edits), error_codes)
+    return diagnostic_edits
+
+
+def analyze_grammar(text: str) -> list[str]:
+    """Extract ERRANT grammar error codes by comparing text against dummy corrections."""
+    return [edit.errant_code for edit in analyze_grammar_detailed(text)]

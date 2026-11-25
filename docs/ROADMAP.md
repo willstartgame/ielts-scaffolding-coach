@@ -2,22 +2,24 @@
 
 ## Current Status Dashboard
 
-- **Current Phase**: `Phase 2 — 確定性診斷引擎 (Deterministic Diagnostics Engine)`（進行中，約 50%）
+- **Current Phase**: `Phase 3 — LLM 編排、Majority Voting 與 Chinglish RAG（準備開始）`（Phase 2 已完成）
 - **Last Updated**: `2026-11-25`
 - **Completed Baseline**:
-  - FastAPI 應用程式入口（`main.py`）與健康檢查／送出草稿端點
-  - 基礎 Pydantic I/O Schema（`models/schemas.py`）
-  - LangGraph 3 節點基礎工作流骨架（`core/graph.py`，其中診斷節點為實作、另兩個為 stub）
-  - ERRANT + spaCy (`en_core_web_sm`) 規則原型（`services/grammar_service.py`，目前以 `_apply_dummy_corrections` 測試）
+  - FastAPI 應用程式入口（`main.py`）與健康檢查／送出草稿端點（回傳錯誤碼、結構化編輯位置與 CEFR 詞彙報告）
+  - Pydantic I/O Schema（`models/schemas.py`：`EssaySubmission`、`DiagnosticEdit`、`CefrProfile`、`ScaffoldingResponse`）
+  - LangGraph 4 節點工作流（`core/graph.py`：`node_grammar_diagnostics` 與 `node_cefr_analysis` 已實作，`node_chinglish_analysis` 與 `node_supervisor` 待 Phase 3 實作）
+  - ERRANT + spaCy (`en_core_web_sm`) 結構化診斷服務（`services/grammar_service.py`：提供解耦的 `extract_edits(original, corrected)` 與 `analyze_grammar_detailed(text)`）
+  - Words-CEFR SQLite 詞彙分級服務（`services/cefr_service.py` + `scripts/download_cefr_db.py`，285 詞文章實測 SQLite 查詢耗時 `2.21 ms`）
+  - `pytest` 單元與 API 整合測試套件（`tests/test_grammar_service.py`、`tests/test_cefr_service.py`、`tests/test_workflow_api.py`，20 項全數通過）
   - Windows `.venv`（Python 3.11.9）已就緒且套件可正常匯入
-- **Active Focus**: 擴充 ERRANT 診斷輸出結構（補上字元／詞元位置 span 與編輯細節）並整合 Words-CEFR SQLite 詞彙分級服務。
+- **Active Focus**: 啟動 Phase 3：設計統一 LLM 閘道（`services/llm_service.py`）與 Edit-level Majority Voting 取代假修正原型。
 - **Blockers / Risks**:
-  - 尚未下載／置入 `Words-CEFR` SQLite 資料庫與 `ICNALE` 語料庫檔案（`data/` 目錄尚未建立）。
-  - 目前 `services/grammar_service.py` 僅使用 regex 假修正測試，須於 Phase 3 以 Edit-level Majority Voting 取代。
+  - 尚未下載／置入 `ICNALE` 語料庫檔案與建立本地 ChromaDB 向量索引（將於 Phase 3 進行）。
+  - 目前 `services/grammar_service.py` 仍使用 `_apply_dummy_corrections` 測試原型，將於 Phase 3 以 Edit-level Majority Voting 取代。
 - **Immediate Next Tasks (Top 3)**:
-  1. 擴充 `services/grammar_service.py`，讓診斷結果回傳結構化編輯清單（`start`、`end`、`original`、`suggestion`、`errant_code`），並建立 `tests/` 單元測試。
-  2. 下載並整合 `Words-CEFR` SQLite 資料庫，新增 `services/cefr_service.py` 計算文章詞彙難度分布與覆蓋率。
-  3. 準備進入 Phase 3：設計統一的 `services/llm_service.py`（支援 Gemini 3.5 Flash-Lite、Fallback 與 Token／延遲日誌），實作 Edit-level Majority Voting。
+  1. 實作統一 LLM 閘道 `services/llm_service.py`（支援 Gemini 3.5 Flash-Lite、備援模型切換、429 重試／Fallback、Prompt Caching 與 Token／延遲日誌）。
+  2. 實作 Edit-level Majority Voting（`k=3..5` 取樣共識）並串接 `extract_edits`，正式取代 `_apply_dummy_corrections`。
+  3. 準備 ICNALE 台灣學生語料庫與 ChromaDB 本地向量庫，實作 `services/rag_service.py` 與三層 Delegation Fence 狀態機。
 
 ---
 
@@ -34,11 +36,12 @@
 
 ---
 
-### Phase 2: Deterministic Diagnostics Engine（第 1–2 週）— 🔄 進行中
+### Phase 2: Deterministic Diagnostics Engine（第 1–2 週）— ✅ 已完成
 - [x] 安裝 spaCy `en_core_web_sm` 並實作 `services/grammar_service.py` 基礎 ERRANT 對齊與分類邏輯（含 `_apply_dummy_corrections` 測試原型）
-- [ ] 擴充 `services/grammar_service.py` 與對應 Schema，輸出結構化編輯細節（`span` 起訖位置、`original_text`、`corrected_text`、`errant_code`）而不只是錯誤碼字串陣列
-- [ ] 下載並接入 `Words-CEFR-Dataset` SQLite 資料庫，實作 `services/cefr_service.py`（A1–C2 分級統計與未知／超綱詞彙覆蓋率）
-- [ ] 建立 `tests/` 目錄與 `pytest` 確定性診斷單元測試（涵蓋空字串、中式英文關聯詞、SVA、CEFR 查詢效能）
+- [x] 擴充 `services/grammar_service.py` 與對應 Schema（`DiagnosticEdit`、`ScaffoldingResponse.diagnostic_edits`），抽出解耦的 `extract_edits(original, corrected)` 並輸出精準字元／詞元位置 Span 與編輯細節
+- [x] 建立 `tests/` 目錄與 `pytest` 文法診斷及 API 整合測試（`tests/test_grammar_service.py`、`tests/test_workflow_api.py`，涵蓋空字串、中式英文關聯詞、SVA、插入型編輯邊界與端點契約）
+- [x] 下載並接入 `Words-CEFR-Dataset` SQLite 資料庫（`scripts/download_cefr_db.py` → `data/word_cefr_minified.db`），實作 `services/cefr_service.py`（A1–C2 分級統計、B2+ 比例與未知／超綱詞彙覆蓋率）
+- [x] 補齊 CEFR 詞彙分級單元測試與查詢效能驗證（`tests/test_cefr_service.py`，285 詞文章實測 SQLite 查詢耗時 2.21 ms）
 
 > **驗收標準**：不呼叫任何付費 LLM API，即可針對任意輸入草稿輸出精準的 ERRANT 錯誤結構與 CEFR 詞彙報告，且 `pytest` 全數通過。
 

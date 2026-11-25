@@ -5,3 +5,4 @@ langchain
 langgraph
 errant
 spacy
+pytest

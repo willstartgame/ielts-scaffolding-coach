@@ -40,6 +40,20 @@
 - **解決方案 (Solution)**：...
 - **Demo 展示亮點 (Talking Point)**：...
 
+### ERRANT `parse(tokenise=False)` 預設行為導致標點黏連與錯誤碼誤判
+- **日期**：2026-11-25
+- **問題現象 (Symptom)**：在句子 `"Although he go to school, but there is many student."` 中，ERRANT 原本將 `student` → `students` 誤判為籠統的 `R:NOUN`，且 `o_str` 變成 `'student.'`（把句尾句點黏進 token），導致前端文字高亮 Span 會連同標點一起畫線。
+- **根因分析 (Root Cause)**：`errant.annotator.parse(text)` 預設 `tokenise=False`（僅依空白切分），未執行 spaCy 英文分詞，使標點符號與相鄰單字黏連，進一步干擾 ERRANT 的詞形比對與字元偏移映射。另外測試中亦觀測到 `Because ..., so ...` 句型的冗餘 `so` 會被 `en_core_web_sm` 標為 `ADV`，因此 ERRANT 確定性分類為 `U:ADV`（而非 `but` 的 `U:CONJ`），Phase 3 ICNALE RAG 解釋層須一併對映此兩類中式英文關聯詞碼。
+- **解決方案 (Solution)**：在 `services/grammar_service.py` 的 `extract_edits` 中一律改用 `annotator.parse(..., tokenise=True)`，並透過 `_resolve_char_span` 安全換算字元起訖索引（替換／刪除取 `o_toks.start_char..end_char`；句中與句尾插入則分別對應 `orig_doc[o_start].idx` 與 `len(original_text)`），使 `student` 正確分類為 `R:NOUN:NUM` 且 `original_text[start_char:end_char]` 精準對齊原文。
+- **Demo 展示亮點 (Talking Point)**：這說明「確定性模組也必須經過邊界單元測試驗證」——只修一個 `tokenise=True` 與插入型 Span 處理，就能確保前端句內高亮在替換、刪除與缺漏插入三種情況下零偏移誤差。
+
+### Words-CEFR SQLite 執行緒安全批次查詢與毫秒級延遲設計
+- **日期**：2026-11-25
+- **問題現象 (Symptom)**：原始參考範例（`Text-Analizer.ipynb`）使用全域單一 `sqlite3.Connection` 與額外套件 `lemminflect`，不適用於 FastAPI 多執行緒並發請求，且若逐詞查詢 SQLite 會產生大量往返延遲。
+- **根因分析 (Root Cause)**：SQLite 連線預設不可跨執行緒共用；同時單篇雅思作文通常含 250+ 詞，若未利用索引做單次批次查詢，效能將受限於 I/O 往返。
+- **解決方案 (Solution)**：在 `services/cefr_service.py` 改用每次呼叫開啟並安全關閉的唯讀 URI 連線（`file:{path}?mode=ro`），透過 SQL CTE `VALUES (?, ?)` 批次查詢（每批上限 400 組，避開參數上限），並以既有 `spaCy en_core_web_sm` 進行輕量分詞、縮寫展開與雙階段（原形優先 → Lemma 回退）查詢，免除 `lemminflect` 額外依賴。
+- **Demo 展示亮點 (Talking Point)**：在 `tests/test_cefr_service.py` 實測 285 詞雅思段落，SQLite 查詢耗時僅 **`2.21 ms`**（覆蓋率 100%），證明確定性詞彙分級幾乎零延遲且完全不消耗 LLM Token。
+
 ---
 
 ## 3. Baseline Evaluation & Experiments（量化實測區）
@@ -67,4 +81,6 @@
 
 ## 5. Session Change Log（交接變更日誌）
 
+- **2026-11-25（Phase 2 完成）**：新增 `.gitignore` 本地資料規則與 `scripts/download_cefr_db.py`，下載並驗證 `data/word_cefr_minified.db`（172,782 詞、248,184 筆詞性分級）；實作 `services/cefr_service.py`（唯讀 CTE 批次查詢，285 詞實測 `2.21 ms`）；擴充 `models/schemas.py`（`CefrProfile`、`ScaffoldingResponse.cefr_profile`）、`core/graph.py`（新增 `node_cefr_analysis`）與 `main.py`；新增 `tests/test_cefr_service.py` 並更新 `tests/test_workflow_api.py`（20/20 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
+- **2026-11-25（Phase 2 Step 1）**：升級 `models/schemas.py` 新增 `DiagnosticEdit` 並擴充 `ScaffoldingResponse.diagnostic_edits`；重構 `services/grammar_service.py` 抽出 `extract_edits` 與 `analyze_grammar_detailed`（修正 `tokenise=True` 標點黏連問題並實作插入／刪除／替換字元 Span 解析）；串接 `core/graph.py`（`AgentState.diagnostic_edits`）與 `main.py`；安裝 `pytest` 至 `.venv` 並新增 `tests/test_grammar_service.py`、`tests/test_workflow_api.py`（13/13 通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25**：完成專案記憶與協作基礎建設（建立 `AGENTS.md`、`docs/PROJECT_SPEC.md`、`docs/ROADMAP.md`、`docs/ARCHITECTURE.md`、`docs/DEVLOG.md`、`.agents/skills/project-sync/`、`.agents/skills/dev-verify/`，並更新 `README.md`）。現有程式碼維持 Phase 2 確定性診斷原型階段，無異動 Python 原始碼。
