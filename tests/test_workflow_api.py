@@ -25,8 +25,17 @@ def test_langgraph_invoke_backward_compatible_input():
     ]
     assert len(result["diagnostic_edits"]) == 4
     assert result["diagnostic_edits"][0]["errant_code"] == "R:VERB:SVA"
+    assert result["diagnostic_edits"][0]["vote_ratio"] == "3/3"
+    assert result["diagnostic_edits"][0]["chinglish_explanation"]
+    assert result["diagnostic_edits"][0]["scaffolding_hint"]
+    assert len(result["chinglish_insights"]) == 4
     assert result["cefr_profile"]["total_tokens"] == 10
     assert result["cefr_profile"]["matched_tokens"] == 10
+    assert [e["step_name"] for e in result["agent_trace"]] == [
+        "majority_voting_errant",
+        "cefr_analysis",
+        "icnale_chinglish_rag",
+    ]
     assert result["ielts_feedback"]
 
 
@@ -54,9 +63,21 @@ def test_submit_essay_endpoint_returns_structured_edits():
     assert len(payload["diagnostic_edits"]) == 4
     for edit in payload["diagnostic_edits"]:
         assert essay[edit["start_char"] : edit["end_char"]] == edit["original_text"]
+        assert edit["vote_ratio"] == "3/3"
+        assert edit["chinglish_explanation"]
+        assert edit["scaffolding_hint"]
+    assert len(payload["chinglish_insights"]) == 4
     assert payload["cefr_profile"] is not None
     assert payload["cefr_profile"]["total_tokens"] == 10
     assert payload["cefr_profile"]["coverage_ratio"] == 1.0
+    assert [event["step_name"] for event in payload["agent_trace"]] == [
+        "majority_voting_errant",
+        "cefr_analysis",
+        "icnale_chinglish_rag",
+    ]
+    assert payload["agent_trace"][0]["token_usage"]["total_tokens"] > 0
+    assert payload["agent_trace"][1]["token_usage"] is None
+    assert payload["agent_trace"][2]["token_usage"] is None
     assert payload["feedback_message"]
 
 

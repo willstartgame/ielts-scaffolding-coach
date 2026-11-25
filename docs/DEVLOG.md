@@ -27,6 +27,12 @@
 - **狀態**：已定案 (Accepted)
 - **背景與決策**：採用根目錄 `AGENTS.md`（精簡常駐規則）＋ `docs/` 分層文件（`PROJECT_SPEC.md`、`ROADMAP.md`、`ARCHITECTURE.md`、`DEVLOG.md`）＋ `.agents/skills/`（`project-sync`、`dev-verify`），讓跨對話的 Project Agent 能在低 Context 耗損下快速對焦並自動化同步進度。
 
+### ADR-005：解耦 Majority Voting 與確定性 ERRANT，並於測試層強制隔離真實 API 配額
+- **日期**：2026-11-25
+- **狀態**：已定案 (Accepted)
+- **背景與決策**：將 LLM 取樣投票邏輯獨立置於 `services/majority_voting.py`，使 `services/grammar_service.py` 維持 100% 純確定性且可獨立測試；所有模型呼叫統一經過 `services/llm_service.py`（含 `mock`、`gemini`、`openai_compatible` 與 429 指數退避／Fallback）。同時在 `tests/conftest.py` 透過 `autouse` fixture 強制將測試環境鎖定為 `LLM_PROVIDER=mock`，確保即使本機 `.env` 已填入真實金鑰，執行 `pytest` 也不會誤耗外部 API 免費配額。
+- **影響**：開發期可在零 API 成本下驗證多數決演算法與 429 Fallback 狀態機；實機連線測試則透過 `scripts/check_llm_connection.py`（單樣本）按需執行。
+
 ---
 
 ## 2. Technical Challenges & Solutions（開發難題與解法 — Final Demo 素材）
@@ -53,6 +59,13 @@
 - **根因分析 (Root Cause)**：SQLite 連線預設不可跨執行緒共用；同時單篇雅思作文通常含 250+ 詞，若未利用索引做單次批次查詢，效能將受限於 I/O 往返。
 - **解決方案 (Solution)**：在 `services/cefr_service.py` 改用每次呼叫開啟並安全關閉的唯讀 URI 連線（`file:{path}?mode=ro`），透過 SQL CTE `VALUES (?, ?)` 批次查詢（每批上限 400 組，避開參數上限），並以既有 `spaCy en_core_web_sm` 進行輕量分詞、縮寫展開與雙階段（原形優先 → Lemma 回退）查詢，免除 `lemminflect` 額外依賴。
 - **Demo 展示亮點 (Talking Point)**：在 `tests/test_cefr_service.py` 實測 285 詞雅思段落，SQLite 查詢耗時僅 **`2.21 ms`**（覆蓋率 100%），證明確定性詞彙分級幾乎零延遲且完全不消耗 LLM Token。
+
+### ChromaDB Chinglish RAG 跨句脈絡干擾與混合神經符號重排序
+- **日期**：2026-11-25
+- **問題現象 (Symptom)**：在複合錯句 `"Although he go to school, but there is many student."` 中，`edit_4`（`student` → `students`，`R:NOUN:NUM`）初版僅向 ChromaDB 取 `top_k=3` 候選並使用 `±45` 字元視窗，結果前段 `"Although he go..."` 的詞面重疊把 `twn_although_but` 排進前 3，卻把正解 `twn_plural_after_many` 擠到第 4 名之外，導致 ERRANT 加權無法生效。
+- **根因分析 (Root Cause)**：單句多錯誤情境下，過寬的字元視窗會把鄰近子句詞彙帶入向量查詢；若 HNSW 初篩 `n_results` 過窄（`3`），純向量距離可能漏掉帶有正確 `ERRANT` 標籤的模式。
+- **解決方案 (Solution)**：將 `ChinglishRAGService` 查詢視窗收斂為編輯點前後 `±24` 字元、強化查詢中 `edit.errant_code` 權重，並將 HNSW 候選池擴大至 `min(max(top_k, 10), total_docs)` 再進行「Cosine 相似度＋ERRANT 代碼 Metadata 加權（精確匹配 `+0.35`、前綴匹配 `+0.15`）」混合重排序；同時以 `icnale_chinglish_{embedding_mode}` 區隔 `onnx` 與離線 `local_hash` 集合避免向量維度衝突。
+- **Demo 展示亮點 (Talking Point)**：單純向量 RAG 容易被相鄰子句詞彙帶偏，加入確定性 ERRANT 代碼做「神經符號混合重排序」後，4 個複合錯誤 100% 各自精準命中對應的台灣中式英文教學模式。
 
 ---
 
@@ -81,6 +94,8 @@
 
 ## 5. Session Change Log（交接變更日誌）
 
+- **2026-11-25（Phase 3B 完成）**：安裝 `chromadb`（`1.5.9`）並建立 16 筆台灣中式英文種子語料（`data/chinglish_seed_patterns.json`）；實作 `services/rag_service.py`（持久化 ChromaDB、離線 `local_hash` / `onnx` 雙模式集合隔離與 ERRANT 混合重排序）與 `scripts/ingest_icnale.py`（支援未來 ICNALE `*TWN*.txt`/`.tsv` 匯入）；擴充 `models/schemas.py`（`ChinglishInsight`、`DiagnosticEdit` 提示欄位、`ScaffoldingResponse.chinglish_insights`），並以真實 ChromaDB RAG 取代 `core/graph.py` 中的 `node_chinglish_analysis` stub；新增 `tests/test_rag_service.py`（36/36 `pytest` 全數通過，LangGraph 離線冒煙測試 4/4 精準命中）。
+- **2026-11-25（Phase 3A 完成）**：安裝 `python-dotenv` 與 `google-genai` 至 `.venv` 並新增 `.env.example`；實作統一 LLM 閘道 `services/llm_service.py`（支援 `mock`、`gemini`、`openai_compatible`、429 指數退避重試／Fallback、Token 與延遲日誌）；實作解耦的 Edit-level Majority Voting（`services/majority_voting.py`）與 `AgentTraceEvent` 遙測欄位；整合至 `core/graph.py`、`main.py` 並新增 `scripts/check_llm_connection.py`；建立 `tests/conftest.py` 配額保護與 `tests/test_llm_service.py`、`tests/test_majority_voting.py`（31/31 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25（Phase 2 完成）**：新增 `.gitignore` 本地資料規則與 `scripts/download_cefr_db.py`，下載並驗證 `data/word_cefr_minified.db`（172,782 詞、248,184 筆詞性分級）；實作 `services/cefr_service.py`（唯讀 CTE 批次查詢，285 詞實測 `2.21 ms`）；擴充 `models/schemas.py`（`CefrProfile`、`ScaffoldingResponse.cefr_profile`）、`core/graph.py`（新增 `node_cefr_analysis`）與 `main.py`；新增 `tests/test_cefr_service.py` 並更新 `tests/test_workflow_api.py`（20/20 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25（Phase 2 Step 1）**：升級 `models/schemas.py` 新增 `DiagnosticEdit` 並擴充 `ScaffoldingResponse.diagnostic_edits`；重構 `services/grammar_service.py` 抽出 `extract_edits` 與 `analyze_grammar_detailed`（修正 `tokenise=True` 標點黏連問題並實作插入／刪除／替換字元 Span 解析）；串接 `core/graph.py`（`AgentState.diagnostic_edits`）與 `main.py`；安裝 `pytest` 至 `.venv` 並新增 `tests/test_grammar_service.py`、`tests/test_workflow_api.py`（13/13 通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25**：完成專案記憶與協作基礎建設（建立 `AGENTS.md`、`docs/PROJECT_SPEC.md`、`docs/ROADMAP.md`、`docs/ARCHITECTURE.md`、`docs/DEVLOG.md`、`.agents/skills/project-sync/`、`.agents/skills/dev-verify/`，並更新 `README.md`）。現有程式碼維持 Phase 2 確定性診斷原型階段，無異動 Python 原始碼。

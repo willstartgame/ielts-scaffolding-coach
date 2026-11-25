@@ -7,7 +7,7 @@ from models.schemas import EssaySubmission, ScaffoldingResponse
 
 app = FastAPI(
     title="IELTS Scaffolding Coach API",
-    description="雅思寫作鷹架教練後端 API (Phase 2)",
+    description="雅思寫作鷹架教練後端 API (Phase 3B)",
     version="0.1.0",
 )
 
@@ -26,6 +26,8 @@ def submit_essay(submission: EssaySubmission) -> ScaffoldingResponse:
         "grammar_errors": [],
         "diagnostic_edits": [],
         "cefr_profile": {},
+        "chinglish_insights": [],
+        "agent_trace": [],
         "ielts_feedback": "",
     }
     final_state = workflow_app.invoke(initial_state)
@@ -34,4 +36,6 @@ def submit_essay(submission: EssaySubmission) -> ScaffoldingResponse:
         errors_found=final_state["grammar_errors"],
         diagnostic_edits=final_state.get("diagnostic_edits", []),
         cefr_profile=final_state.get("cefr_profile") or None,
+        agent_trace=final_state.get("agent_trace", []),
+        chinglish_insights=final_state.get("chinglish_insights", []),
     )

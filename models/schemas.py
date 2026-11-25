@@ -1,5 +1,7 @@
 """Pydantic request and response models for the IELTS Scaffolding Coach API."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 CEFR_LEVELS: tuple[str, ...] = ("A1", "A2", "B1", "B2", "C1", "C2")
@@ -29,6 +31,18 @@ class DiagnosticEdit(BaseModel):
         description="建議修正文字（刪除類錯誤為空字串；Phase 3 將由 Delegation Fence 控制前端顯示）",
     )
     errant_code: str = Field(..., description="ERRANT 標準錯誤代碼，例如 R:VERB:SVA、U:CONJ")
+    vote_ratio: str | None = Field(
+        default=None,
+        description="多數決共識票數比例，例如 3/3 或 2/3",
+    )
+    chinglish_explanation: str | None = Field(
+        default=None,
+        description="ICNALE RAG 檢索之中式英文成因剖析",
+    )
+    scaffolding_hint: str | None = Field(
+        default=None,
+        description="Layer 2 鷹架提示（不直接揭露答案）",
+    )
 
 
 class CefrProfile(BaseModel):
@@ -57,6 +71,36 @@ class CefrProfile(BaseModel):
     lookup_latency_ms: float = Field(0.0, ge=0.0, description="SQLite 查詢耗時（毫秒）")
 
 
+class ChinglishInsight(BaseModel):
+    """Cross-lingual L1-transfer explanation retrieved via ICNALE ChromaDB RAG."""
+
+    edit_id: str = Field(..., description="對應的 DiagnosticEdit 識別碼")
+    errant_code: str = Field(..., description="對應的 ERRANT 錯誤代碼")
+    pattern_id: str = Field(..., description="命中的中式英文語料模式 ID")
+    title_zh: str = Field(..., description="中式英文錯誤類型標題")
+    l1_transfer_explanation: str = Field(..., description="中文思維遷移成因解析")
+    scaffolding_hint: str = Field(..., description="Layer 2 漸進式提示（不直接給答案）")
+    learner_example: str = Field(..., description="學習者常見錯誤例句")
+    native_example: str = Field(..., description="母語者自然對照例句")
+    source: str = Field(..., description="語料來源標記，例如 ICNALE-TWN-Seed")
+    similarity_score: float = Field(..., ge=0.0, le=1.0, description="混合檢索相似度分數")
+
+
+class AgentTraceEvent(BaseModel):
+    """Structured telemetry event emitted by diagnostic and agent nodes."""
+
+    step_name: str = Field(..., description="節點或診斷步驟名稱")
+    module_type: Literal["deterministic", "llm", "rag"] = Field(
+        ..., description="模組類型"
+    )
+    summary: str = Field(..., description="該步驟執行摘要")
+    latency_ms: float = Field(0.0, ge=0.0, description="耗時（毫秒）")
+    token_usage: dict[str, int] | None = Field(
+        default=None,
+        description="Token 消耗統計（確定性模組為 None）",
+    )
+
+
 class ScaffoldingResponse(BaseModel):
     """Response payload containing scaffolding guidance and detected error codes."""
 
@@ -72,4 +116,12 @@ class ScaffoldingResponse(BaseModel):
     cefr_profile: CefrProfile | None = Field(
         default=None,
         description="Words-CEFR 詞彙難度分級統計報告",
+    )
+    agent_trace: list[AgentTraceEvent] = Field(
+        default_factory=list,
+        description="幕後診斷與多代理人執行軌跡",
+    )
+    chinglish_insights: list[ChinglishInsight] = Field(
+        default_factory=list,
+        description="ICNALE Chinglish RAG 跨語言診斷解析",
     )

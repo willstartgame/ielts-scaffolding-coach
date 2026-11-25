@@ -1,0 +1,162 @@
+[
+  {
+    "pattern_id": "twn_although_but",
+    "title_zh": "從屬與對等連接詞連用（Although...but）",
+    "errant_codes": ["U:CONJ"],
+    "learner_example": "Although he goes to school every day, but he still fails the exam.",
+    "native_example": "Although he goes to school every day, he still fails the exam.",
+    "l1_transfer_explanation": "中文習慣使用「雖然……但是……」成對關聯詞，但英文的 Although/Though 與 but 只能擇一保留，不可同時出現在同一主從句結構中。",
+    "scaffolding_hint_layer2": "觀察這句話開頭已經用了哪一個讓步連接詞？英文子句之間只需要一個連接詞即可，試著檢查逗號後面是否多了一個多餘的轉折詞。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_because_so",
+    "title_zh": "因果關聯詞連用（Because...so）",
+    "errant_codes": ["U:ADV", "U:CONJ"],
+    "learner_example": "Because it rained heavily yesterday, so we stayed at home.",
+    "native_example": "Because it rained heavily yesterday, we stayed at home.",
+    "l1_transfer_explanation": "受中文「因為……所以……」成對句式遷移影響，學習者常在 Because 引導的原因子句後加上多餘的 so；英文必須刪除其中之一以維持單一從屬或對等關係。",
+    "scaffolding_hint_layer2": "句首已經出現表示原因的從屬連接詞了，請檢查逗號後是否又放了另一個表示結果的連接詞（中文常翻作「所以」）。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_sva_third_person",
+    "title_zh": "第三人稱單數主詞與動詞不一致（SVA）",
+    "errant_codes": ["R:VERB:SVA"],
+    "learner_example": "He go to the library and study English every evening.",
+    "native_example": "He goes to the library and studies English every evening.",
+    "l1_transfer_explanation": "中文動詞沒有人稱與單複數屈折變化（研究指出台灣大學生作文中此類錯誤佔比極高），因此書寫現在式第三人稱單數主詞（he/she/it 或單數名詞）時常漏加動詞字尾 -s/-es。",
+    "scaffolding_hint_layer2": "請確認這個句子的主詞是不是第三人稱單數，以及整句描述的是否為現在的事實或習慣？如果是，動詞字尾可能需要對應變化。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_existential_there_is_many",
+    "title_zh": "存在句型主詞數的一致性（There is/are 或 There have）",
+    "errant_codes": ["R:VERB:SVA", "R:VERB"],
+    "learner_example": "There is many students in the classroom, and there have many books.",
+    "native_example": "There are many students in the classroom, and there are many books.",
+    "l1_transfer_explanation": "中文以「有……」不分單複數，學習者常將「There is」當成固定萬用開頭，或直譯「那裡有」誤寫成「There have」，忽略了英文存在句的 be 動詞須與後方真正主詞的單複數一致。",
+    "scaffolding_hint_layer2": "在英文的 There + be 存在句中，動詞的單複數是由「後面真正出現的名詞」決定的，請看看這個動詞後方的名詞是單數還是複數。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_plural_after_many",
+    "title_zh": "複數量詞後名詞漏加複數（many/several + 單數名詞）",
+    "errant_codes": ["R:NOUN:NUM"],
+    "learner_example": "There are many student facing this serious problem in Taiwan.",
+    "native_example": "There are many students facing this serious problem in Taiwan.",
+    "l1_transfer_explanation": "中文名詞本身不區分單複數（「很多學生」的「學生」不必變形），導致在 many、several、various 或數字等複數限定詞後，仍習慣寫出單數原型名詞。",
+    "scaffolding_hint_layer2": "前面出現了表示複數數量的限定詞（如 many、several 或數字），請檢查緊接在後的可數名詞是否需要加上複數形態。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_missing_article_singular",
+    "title_zh": "單數可數名詞前漏掉冠詞（a/an/the）",
+    "errant_codes": ["M:DET"],
+    "learner_example": "University degree plays important role in finding good job.",
+    "native_example": "A university degree plays an important role in finding a good job.",
+    "l1_transfer_explanation": "中文沒有冠詞系統，因此台灣學生在撰寫單數可數名詞（如 student、role、job）時極易省略 a/an/the；英文單數可數名詞幾乎不可「裸奔」單獨出現。",
+    "scaffolding_hint_layer2": "這個位置後方的名詞是「單數可數名詞」，英文通常不能讓它單獨出現——想想看前面需要補上哪一個不定冠詞或定冠詞？",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_past_tense_omission",
+    "title_zh": "過去時間脈絡中動詞漏用過去式",
+    "errant_codes": ["R:VERB:TENSE"],
+    "learner_example": "Yesterday I go to the library and meet my classmates.",
+    "native_example": "Yesterday I went to the library and met my classmates.",
+    "l1_transfer_explanation": "中文以時間副詞（「昨天」、「去年」）表達過去時間而不改變動詞本身，因此英文句子即使已經寫了 yesterday 或 last year，動詞仍常維持原形現在式。",
+    "scaffolding_hint_layer2": "檢查句中是否已經出現明確的過去時間線索（例如 yesterday、last year 或過去情境）？若有，動詞的時態需要同步切換成過去式。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_very_plus_verb",
+    "title_zh": "程度副詞 very 直接修飾動詞（very enjoy/like）",
+    "errant_codes": ["R:ADV", "U:ADV", "R:OTHER"],
+    "learner_example": "I am very enjoy reading English novels in my free time.",
+    "native_example": "I really enjoy reading English novels in my free time.",
+    "l1_transfer_explanation": "中文「很喜歡／非常享受」習慣用「很＋動詞」，但英文的 very 只能修飾形容詞或副詞，不能直接修飾一般動詞（如 enjoy、like），須改用 really 或句尾的 very much，且不可多加 am。",
+    "scaffolding_hint_layer2": "英文的 very 通常用來修飾形容詞或副詞，而不能直接用來修飾一般動詞（也不需在一般動詞前加 be 動詞）；試著改用 really 或調整句尾的程度副詞。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_for_bare_verb_purpose",
+    "title_zh": "誤用 for + 原形動詞表目的（for study）",
+    "errant_codes": ["R:PREP", "R:VERB:FORM"],
+    "learner_example": "Many students go abroad for study advanced technology.",
+    "native_example": "Many students go abroad to study advanced technology.",
+    "l1_transfer_explanation": "中文「為了學習……」常讓人直譯為「for＋原形動詞」，但英文表示「為了做某事」的動作目的應使用不定詞 to + V，若用介系詞 for 後方則須接名詞或 V-ing。",
+    "scaffolding_hint_layer2": "這裡想表達「為了做某個動作」的目的嗎？介系詞後面不能直接放原形動詞，思考一下要用不定詞（to + V）還是動名詞形態。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_enjoy_to_infinitive",
+    "title_zh": "特定動詞後誤接不定詞或重複疊加（enjoy to V）",
+    "errant_codes": ["R:VERB:FORM", "U:PART", "R:PART"],
+    "learner_example": "Most young people enjoy to watch short videos on their phones.",
+    "native_example": "Most young people enjoy watching short videos on their phones.",
+    "l1_transfer_explanation": "中文動詞後接另一個動作沒有不定詞與動名詞區分，導致在 enjoy、avoid、suggest、finish 等只能接動名詞（V-ing）的動詞後，仍習慣套用 to + V。",
+    "scaffolding_hint_layer2": "注意前面這個主要動詞（如 enjoy、suggest、avoid 等）的固定受詞補語格式：它後面通常不接 to + V，而是要搭配哪一種非限定動詞形態？",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_uncountable_noun_plural",
+    "title_zh": "不可數抽象名詞誤加複數（informations/knowledges）",
+    "errant_codes": ["R:NOUN:NUM", "R:NOUN:INFL"],
+    "learner_example": "The Internet provides us with many useful informations and knowledges.",
+    "native_example": "The Internet provides us with much useful information and knowledge.",
+    "l1_transfer_explanation": "中文認為「很多資訊、許多知識」都可以計數，但在英文中 information、knowledge、advice、research 與 equipment 屬於不可數名詞，不可加上複數 -s，量詞也須改用 much 或 a great deal of。",
+    "scaffolding_hint_layer2": "請檢查這個名詞在英文中是否屬於「不可數名詞」（例如資訊、知識、建議、設備），不可數名詞通常沒有複數形 -s，也不能直接搭配 many。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_collocation_l1_verb_noun",
+    "title_zh": "中式動賓搭配直譯（learn knowledge / open the light）",
+    "errant_codes": ["R:VERB", "R:NOUN"],
+    "learner_example": "Students can learn a lot of knowledge from practical internships.",
+    "native_example": "Students can acquire a great deal of knowledge from practical internships.",
+    "l1_transfer_explanation": "受中文「學習知識」、「打開電燈」、「看書」字面動詞遷移影響，容易寫出不自然的動賓搭配（collocation）；英文表達「獲得知識」更自然搭配 acquire 或 gain。",
+    "scaffolding_hint_layer2": "這個動詞與後面的名詞在字面上看似通順，但屬於中文直譯的動賓搭配；試著想一個英文母語者在學術寫作中更常用的搭配動詞。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_ergative_passive_misuse",
+    "title_zh": "不及物／狀態變化動詞誤用被動語態（was happened）",
+    "errant_codes": ["R:VERB:VOICE", "U:VERB:TENSE", "R:VERB"],
+    "learner_example": "A serious traffic accident was happened near the campus last night.",
+    "native_example": "A serious traffic accident happened near the campus last night.",
+    "l1_transfer_explanation": "學習者常因「事情被發生」的語感或過度類推被動句型，將 happen、occur、appear、belong 等純不及物動詞寫成 be + p.p. 被動式；這類動詞在英文中只能用主動語態。",
+    "scaffolding_hint_layer2": "先確認這個動詞（如 happen、occur、appear）是不是不及物動詞？不及物動詞沒有受詞，因此英文中不能使用被動語態（be + 過去分詞）。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_adj_adv_confusion",
+    "title_zh": "形容詞與副詞詞性誤用（修飾動詞卻用形容詞）",
+    "errant_codes": ["R:MORPH", "R:ADJ", "R:ADV"],
+    "learner_example": "Governments should rapid solve this environmental crisis.",
+    "native_example": "Governments should rapidly solve this environmental crisis.",
+    "l1_transfer_explanation": "中文的修飾詞通常不必在詞尾區分形容詞或副詞（「快速解決」），導致英文中用來修飾動詞、形容詞或整句的詞彙常誤用形容詞原形而漏加 -ly（或反之誤用 hardly 代替 hard）。",
+    "scaffolding_hint_layer2": "看看這個詞在句子裡負責修飾誰？如果它修飾的是動作（動詞）或整個子句，詞性通常必須調整為副詞。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_comma_splice",
+    "title_zh": "逗號黏連兩個完整獨立子句（Comma Splice）",
+    "errant_codes": ["R:PUNCT", "M:CONJ"],
+    "learner_example": "Online learning is convenient, however it reduces face-to-face interaction.",
+    "native_example": "Online learning is convenient; however, it reduces face-to-face interaction.",
+    "l1_transfer_explanation": "中文常以逗號連續串接多個完整句子（「而且、然而」也常只用逗號隔開），但英文的 however、therefore 是副詞而非連接詞，不能單靠逗號連接兩個完整獨立子句。",
+    "scaffolding_hint_layer2": "檢查逗號前後是不是各自都有完整的主詞與動詞？如果是兩個獨立子句，光用逗號或連接副詞（如 however）無法連接，需要分號、句點或對等連接詞。",
+    "source": "ICNALE-TWN-Seed"
+  },
+  {
+    "pattern_id": "twn_redundant_prep_transitive",
+    "title_zh": "及物動詞後誤加多餘介系詞（discuss about / emphasize on）",
+    "errant_codes": ["U:PREP"],
+    "learner_example": "In this essay, I will discuss about the impacts of artificial intelligence.",
+    "native_example": "In this essay, I will discuss the impacts of artificial intelligence.",
+    "l1_transfer_explanation": "受中文「討論關於……」、「強調在……」或名詞形態（discussion about、emphasis on）混淆影響，學習者常在及物動詞 discuss、emphasize、approach 後加上多餘的介系詞。",
+    "scaffolding_hint_layer2": "這個動詞本身已經是及物動詞，可以直接接受詞，不需要額外透過介系詞轉接；請檢查動詞後面是否多了一個不必要的介系詞。",
+    "source": "ICNALE-TWN-Seed"
+  }
+]

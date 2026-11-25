@@ -6,3 +6,6 @@ langgraph
 errant
 spacy
 pytest
+python-dotenv
+google-genai
+chromadb
