@@ -2,25 +2,23 @@
 
 ## Current Status Dashboard
 
-- **Current Phase**: `Phase 3 — LLM 編排、Majority Voting 與 Chinglish RAG`（進行中，約 70%：Phase 3A + 3B 已完成）
+- **Current Phase**: `Phase 4 — 持久化儲存與全端網頁介面 (Persistence & Full-Stack Web UI)`（準備開始；Phase 3 已完成）
 - **Last Updated**: `2026-11-25`
 - **Completed Baseline**:
-  - FastAPI 應用程式入口（`main.py`）與健康檢查／送出草稿端點（回傳錯誤碼、結構化編輯位置、`cefr_profile`、`chinglish_insights` 與 `agent_trace`）
-  - Pydantic I/O Schema（`models/schemas.py`：`EssaySubmission`、`DiagnosticEdit`、`CefrProfile`、`ChinglishInsight`、`AgentTraceEvent`、`ScaffoldingResponse`）
-  - LangGraph 4 節點工作流（`core/graph.py`：`node_grammar_diagnostics`、`node_cefr_analysis`、`node_chinglish_analysis` 均已實作並寫入 `agent_trace`，`node_supervisor` 待 Phase 3C 升級為完整 Delegation Fence 狀態機）
-  - 統一 LLM 閘道（`services/llm_service.py`）與獨立多數決服務（`services/majority_voting.py`）
-  - 本地 ChromaDB Chinglish RAG 檢索服務（`services/rag_service.py` + `data/chinglish_seed_patterns.json` 16 筆台灣常見中式英文種子語料 + `scripts/ingest_icnale.py` ICNALE 匯入腳本）
-  - ERRANT + spaCy (`en_core_web_sm`) 結構化診斷服務（`services/grammar_service.py`）與 Words-CEFR SQLite 詞彙分級服務（`services/cefr_service.py`，285 詞實測 `2.21 ms`）
-  - `pytest` 單元與 API 整合測試套件（36 項全數通過，由 `tests/conftest.py` 鎖定 `LLM_PROVIDER=mock` 與 `RAG_EMBEDDING_MODE=local_hash`）
+  - FastAPI 應用程式入口（`main.py`）：提供單輪 `POST /api/v1/submit_essay` 與多輪狀態機端點 `POST /api/v1/sessions`、`GET /api/v1/sessions/{thread_id}`、`POST /api/v1/sessions/{thread_id}/hint`、`POST /api/v1/sessions/{thread_id}/verify`
+  - Pydantic I/O Schema（`models/schemas.py`：`DiagnosticEdit`、`CefrProfile`、`ChinglishInsight`、`AgentTraceEvent`、`ScaffoldingResponse`、`SessionStateResponse`、`VerificationOutcome`）
+  - LangGraph 6 節點條件路由狀態機（`core/graph.py`）：整合 Majority Voting + ERRANT、Words-CEFR、ChromaDB Chinglish RAG、三層 Delegation Fence（`node_unlock_hint`、`node_verify_revision`）、Socratic Supervisor 與 `SqliteSaver` 持久化 Checkpointer
+  - 統一 LLM 閘道（`services/llm_service.py`）、Edit-level Majority Voting（`services/majority_voting.py`）、ChromaDB RAG（`services/rag_service.py` + 16 筆種子語料）、Delegation Fence 控制層（`services/scaffolding_service.py`）、ERRANT 診斷（`services/grammar_service.py`）與 Words-CEFR SQLite（`services/cefr_service.py`）
+  - `pytest` 單元與 API 整合測試套件（40 項全數通過，由 `tests/conftest.py` 隔離 LLM 配額、ChromaDB 與 SQLite Checkpoint 測試庫）
   - Windows `.venv`（Python 3.11.9）已就緒且套件可正常匯入
-- **Active Focus**: 啟動 Phase 3C：升級 `core/graph.py` 為 LangGraph Supervisor + 三層 Delegation Fence 狀態機與 SQLite Checkpointer 多輪驗證。
+- **Active Focus**: 啟動 Phase 4：建立使用者學習紀錄持久化（`services/db_service.py`）、依職責拆分 `routers/` 並初始化 `frontend/`（React + Vite + TypeScript）。
 - **Blockers / Risks**:
-  - 尚未下載／置入官方 `ICNALE` 原始語料檔案至 `data/icnale/`（目前已完成 `chinglish_seed_patterns.json` 16 筆核心模式索引與可重複執行之 `scripts/ingest_icnale.py` 匯入管線，拿到檔案後即可一鍵擴充）。
+  - 尚未下載／置入官方 `ICNALE` 原始語料檔案至 `data/icnale/`（目前已完成 `chinglish_seed_patterns.json` 與 `scripts/ingest_icnale.py`，將於 Phase 5 Baseline 實驗前下載匯入）。
   - 開發期免費層 API 具 RPM/RPD 限制，實機測試須以 `scripts/check_llm_connection.py --samples 1` 控管配額，自動化測試一律維持 Mock。
 - **Immediate Next Tasks (Top 3)**:
-  1. 升級 `core/graph.py` 為 **LangGraph Supervisor + 三層 Delegation Fence 狀態機**（Layer 1 高亮與代碼 → Layer 2 ICNALE 句型線索 → Layer 3 學生親手改寫驗證），並接入 **SQLite Checkpointer**。
-  2. 新增多輪互動 API 端點（提交學生修正句並驗證 ERRANT／語意是否通過，通過後才解鎖參考範文）。
-  3. 準備進入 Phase 4：建立 `services/db_service.py`（SQLite 歷次弱點持久化）與初始化 React + Vite + TypeScript 前端專案。
+  1. 建立 `services/db_service.py`（SQLite 持久化儲存使用者歷次作文、ERRANT 錯誤分布與 CEFR 趨勢），並將端點拆分至 `routers/essays.py`、`routers/dashboard.py` 與掛載 CORS。
+  2. 在 `frontend/` 初始化 **React + Vite + TypeScript** 前端專案，實作句內高亮點擊、Delegation Fence 三層解鎖介面。
+  3. 實作前端 Diagnostic Dashboard（歷次 ERRANT 弱點雷達圖＋CEFR 詞彙統計）與可折疊的幕後 Agent Trace 檢視器。
 
 ---
 
@@ -48,13 +46,13 @@
 
 ---
 
-### Phase 3: LLM Orchestration, Majority Voting & Chinglish RAG（第 3–4 週）— 🔄 進行中
+### Phase 3: LLM Orchestration, Majority Voting & Chinglish RAG（第 3–4 週）— ✅ 已完成
 - [x] 實作統一 LLM 閘道 `services/llm_service.py`（支援 `mock` / Gemini 3.5 Flash-Lite / OpenAI-compatible 切換、429 指數退避重試／Fallback、Token 與延遲日誌）與 `.env.example`、`scripts/check_llm_connection.py`
 - [x] 實作解耦的 **Edit-level Majority Voting**（`services/majority_voting.py`，`k=3..5` 取樣共識、過濾少數過度改寫並送入 `extract_edits` 與 ERRANT 分類，產出 `vote_ratio` 與 `AgentTraceEvent`）
 - [x] 建立本地 **ChromaDB** 向量庫、`services/rag_service.py` 與 `scripts/ingest_icnale.py`（已收錄 16 筆台灣常見中式英文種子語料並支援未來 ICNALE 原始檔一鍵匯入，正式取代 `node_chinglish_analysis` stub）
-- [ ] 升級 `core/graph.py` 為完整 **LangGraph Supervisor + 三層 Delegation Fence 狀態機**：
-  - 預設隱藏完整改寫；支援 Layer 1（高亮與代碼）→ Layer 2（句型／Chinglish 線索）→ Layer 3（學生親手改寫驗證）
-  - 接入 **SQLite Checkpointer** 支援多輪對話與狀態恢復
+- [x] 升級 `core/graph.py`、`services/scaffolding_service.py` 與 `main.py` 為完整 **LangGraph Supervisor + 三層 Delegation Fence 狀態機**：
+  - 預設隱藏完整改寫與答案；支援 Layer 1（高亮與代碼）→ Layer 2（句型／Chinglish 線索）→ Layer 3（學生親手改寫經 ERRANT 驗證通過才解鎖參考範文）
+  - 接入 **SQLite Checkpointer**（`langgraph-checkpoint-sqlite`）與 `/api/v1/sessions*` 支援多輪對話與狀態恢復
   - 產出結構化 **Agent Trace** 紀錄供前端面板展示
 
 > **驗收標準**：端到端輸入中式英文雅思草稿後，後端可完整執行「多數決診斷 → ERRANT 標碼 → ICNALE RAG 解釋 → 三層鷹架互動驗證」，並產出完整 Agent Trace。

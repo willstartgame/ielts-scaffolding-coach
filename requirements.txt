@@ -9,3 +9,4 @@ pytest
 python-dotenv
 google-genai
 chromadb
+langgraph-checkpoint-sqlite

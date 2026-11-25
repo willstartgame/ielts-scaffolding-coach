@@ -35,8 +35,10 @@ def test_langgraph_invoke_backward_compatible_input():
         "majority_voting_errant",
         "cefr_analysis",
         "icnale_chinglish_rag",
+        "socratic_supervisor",
     ]
     assert result["ielts_feedback"]
+    assert "測試用的鷹架引導回饋" not in result["ielts_feedback"]
 
 
 def test_health_check_endpoint():
@@ -74,11 +76,14 @@ def test_submit_essay_endpoint_returns_structured_edits():
         "majority_voting_errant",
         "cefr_analysis",
         "icnale_chinglish_rag",
+        "socratic_supervisor",
     ]
     assert payload["agent_trace"][0]["token_usage"]["total_tokens"] > 0
     assert payload["agent_trace"][1]["token_usage"] is None
     assert payload["agent_trace"][2]["token_usage"] is None
+    assert payload["agent_trace"][3]["token_usage"] is None
     assert payload["feedback_message"]
+    assert "測試用的鷹架引導回饋" not in payload["feedback_message"]
 
 
 def test_submit_essay_endpoint_empty_input():

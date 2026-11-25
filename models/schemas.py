@@ -26,9 +26,9 @@ class DiagnosticEdit(BaseModel):
     token_start: int = Field(..., ge=0, description="spaCy 起始詞元索引")
     token_end: int = Field(..., ge=0, description="spaCy 結束詞元索引")
     original_text: str = Field(..., description="原文對應片段（插入類錯誤為空字串）")
-    suggestion: str = Field(
-        ...,
-        description="建議修正文字（刪除類錯誤為空字串；Phase 3 將由 Delegation Fence 控制前端顯示）",
+    suggestion: str | None = Field(
+        default=None,
+        description="建議修正文字（未通過 Layer 3 驗證前由 Delegation Fence 隱藏為 None）",
     )
     errant_code: str = Field(..., description="ERRANT 標準錯誤代碼，例如 R:VERB:SVA、U:CONJ")
     vote_ratio: str | None = Field(
@@ -42,6 +42,14 @@ class DiagnosticEdit(BaseModel):
     scaffolding_hint: str | None = Field(
         default=None,
         description="Layer 2 鷹架提示（不直接揭露答案）",
+    )
+    hint_tier: Literal[1, 2, 3] = Field(
+        default=1,
+        description="Delegation Fence 提示層級 (1=高亮代碼, 2=跨語言線索, 3=已驗證解鎖)",
+    )
+    resolved: bool = Field(
+        default=False,
+        description="學生是否已通過該處改寫驗證",
     )
 
 
@@ -124,4 +132,65 @@ class ScaffoldingResponse(BaseModel):
     chinglish_insights: list[ChinglishInsight] = Field(
         default_factory=list,
         description="ICNALE Chinglish RAG 跨語言診斷解析",
+    )
+
+
+class SessionStartRequest(BaseModel):
+    """Request payload to start a checkpointed 3-layer Delegation Fence session."""
+
+    original_essay: str = Field(..., description="學生提交的原始雅思作文草稿")
+
+
+class HintRequest(BaseModel):
+    """Request payload to unlock Layer 2 cross-lingual scaffolding hint for an edit."""
+
+    target_edit_id: str = Field(..., description="欲解鎖提示的錯誤編輯 ID，例如 edit_1")
+
+
+class RevisionVerifyRequest(BaseModel):
+    """Request payload containing the student's manual revision for Layer 3 check."""
+
+    target_edit_id: str = Field(..., description="欲驗證修正的錯誤編輯 ID，例如 edit_1")
+    student_revision: str = Field(
+        ...,
+        description="學生親手修正的片段（刪除類可為空字串）或完整改寫句",
+    )
+
+
+class VerificationOutcome(BaseModel):
+    """Deterministic ERRANT verification result for a student's revision attempt."""
+
+    target_edit_id: str = Field(..., description="受檢核的錯誤編輯 ID")
+    passed: bool = Field(..., description="是否通過該錯誤處的修正檢核")
+    remaining_error_codes: list[str] = Field(
+        default_factory=list,
+        description="改寫句中仍殘留的 ERRANT 錯誤代碼",
+    )
+    message: str = Field(..., description="給學生的驗證回饋訊息")
+
+
+class SessionStateResponse(BaseModel):
+    """Delegation-fenced session state returned by stateful multi-turn endpoints."""
+
+    thread_id: str = Field(..., description="LangGraph Checkpointer 對話執行緒 ID")
+    original_essay: str = Field(..., description="原始作文草稿")
+    scaffolding_stage: Literal["layer_1", "layer_2", "layer_3_complete"] = Field(
+        ...,
+        description="目前 Delegation Fence 所在階段",
+    )
+    feedback_message: str = Field(..., description="蘇格拉底式鷹架引導訊息")
+    errors_found: list[str] = Field(default_factory=list)
+    diagnostic_edits: list[DiagnosticEdit] = Field(default_factory=list)
+    cefr_profile: CefrProfile | None = None
+    chinglish_insights: list[ChinglishInsight] = Field(default_factory=list)
+    agent_trace: list[AgentTraceEvent] = Field(default_factory=list)
+    resolved_count: int = Field(0, ge=0, description="已完成驗證修正的錯誤數量")
+    total_edits: int = Field(0, ge=0, description="診斷出的總錯誤數量")
+    reference_essay: str | None = Field(
+        default=None,
+        description="完整參考改寫句（僅在所有錯誤皆通過 Layer 3 驗證後解鎖）",
+    )
+    last_verification: VerificationOutcome | None = Field(
+        default=None,
+        description="最近一次學生改寫驗證結果",
     )

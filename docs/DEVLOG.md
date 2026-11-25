@@ -67,6 +67,13 @@
 - **解決方案 (Solution)**：將 `ChinglishRAGService` 查詢視窗收斂為編輯點前後 `±24` 字元、強化查詢中 `edit.errant_code` 權重，並將 HNSW 候選池擴大至 `min(max(top_k, 10), total_docs)` 再進行「Cosine 相似度＋ERRANT 代碼 Metadata 加權（精確匹配 `+0.35`、前綴匹配 `+0.15`）」混合重排序；同時以 `icnale_chinglish_{embedding_mode}` 區隔 `onnx` 與離線 `local_hash` 集合避免向量維度衝突。
 - **Demo 展示亮點 (Talking Point)**：單純向量 RAG 容易被相鄰子句詞彙帶偏，加入確定性 ERRANT 代碼做「神經符號混合重排序」後，4 個複合錯誤 100% 各自精準命中對應的台灣中式英文教學模式。
 
+### LangGraph 無狀態呼叫與 SQLite Checkpointer 並存及 Delegation Fence 嚴格遮罩
+- **日期**：2026-11-25
+- **問題現象 (Symptom)**：若直接將 `SqliteSaver` 綁定在模組級 `core.graph.app` 上，未傳入 `config={"configurable": {"thread_id": ...}}` 的既有單輪呼叫（與 `dev-verify` 冒煙指令）會報錯，且在 Windows 測試下未關閉的 SQLite 連線易造成暫存檔鎖死。此外，若只在提示詞要求 LLM「不要洩漏答案」，狀態字典中的 `suggestion` 仍可能透過 API 回應外洩給前端。
+- **根因分析 (Root Cause)**：LangGraph 有狀態 Checkpointer 強制要求 `thread_id`；同時 Delegation Fence 不能僅依賴 LLM 自我約束，必須在資料序列化邊界執行確定性遮罩。
+- **解決方案 (Solution)**：保留無狀態的 `core.graph.app = build_workflow(checkpointer=None)` 供單輪相容呼叫，並為 `/api/v1/sessions*` 實作 `checkpointed_workflow()` context manager（管理 `SqliteSaver` 與連線釋放）；於 `services/scaffolding_service.py` 實作 `apply_delegation_fence`，在輸出 API 回應時依 `hint_tier`（1/2/3）與 `resolved` 強制遮罩未解鎖項目的 `suggestion`、`native_example` 與整篇 `reference_essay`。
+- **Demo 展示亮點 (Talking Point)**：Delegation Fence 不只是 prompt 話術，而是寫在後端 API 邊界的確定性安全閥——就算打開瀏覽器 Network 面板封包，Layer 1/2 階段也絕對看不到解答與參考範文，直到 ERRANT 驗證學生親手改寫通過才逐項解鎖。
+
 ---
 
 ## 3. Baseline Evaluation & Experiments（量化實測區）
@@ -94,6 +101,7 @@
 
 ## 5. Session Change Log（交接變更日誌）
 
+- **2026-11-25（Phase 3C 完成 / Phase 3 收尾）**：安裝 `langgraph-checkpoint-sqlite`（`3.1.3`）；實作 `services/scaffolding_service.py`（三層 Delegation Fence 強制遮罩、片段與整句 ERRANT 改寫驗證、蘇格拉底引導回饋）；升級 `core/graph.py` 支援條件路由（`route_action`、`node_unlock_hint`、`node_verify_revision`、`node_supervisor`）與 `checkpointed_workflow()`（`SqliteSaver`），並保留無狀態 `app` 向後相容；於 `main.py` 新增 `/api/v1/sessions*` 多輪互動端點；新增 `tests/test_delegation_fence.py` 與更新 `tests/conftest.py`（40/40 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25（Phase 3B 完成）**：安裝 `chromadb`（`1.5.9`）並建立 16 筆台灣中式英文種子語料（`data/chinglish_seed_patterns.json`）；實作 `services/rag_service.py`（持久化 ChromaDB、離線 `local_hash` / `onnx` 雙模式集合隔離與 ERRANT 混合重排序）與 `scripts/ingest_icnale.py`（支援未來 ICNALE `*TWN*.txt`/`.tsv` 匯入）；擴充 `models/schemas.py`（`ChinglishInsight`、`DiagnosticEdit` 提示欄位、`ScaffoldingResponse.chinglish_insights`），並以真實 ChromaDB RAG 取代 `core/graph.py` 中的 `node_chinglish_analysis` stub；新增 `tests/test_rag_service.py`（36/36 `pytest` 全數通過，LangGraph 離線冒煙測試 4/4 精準命中）。
 - **2026-11-25（Phase 3A 完成）**：安裝 `python-dotenv` 與 `google-genai` 至 `.venv` 並新增 `.env.example`；實作統一 LLM 閘道 `services/llm_service.py`（支援 `mock`、`gemini`、`openai_compatible`、429 指數退避重試／Fallback、Token 與延遲日誌）；實作解耦的 Edit-level Majority Voting（`services/majority_voting.py`）與 `AgentTraceEvent` 遙測欄位；整合至 `core/graph.py`、`main.py` 並新增 `scripts/check_llm_connection.py`；建立 `tests/conftest.py` 配額保護與 `tests/test_llm_service.py`、`tests/test_majority_voting.py`（31/31 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
 - **2026-11-25（Phase 2 完成）**：新增 `.gitignore` 本地資料規則與 `scripts/download_cefr_db.py`，下載並驗證 `data/word_cefr_minified.db`（172,782 詞、248,184 筆詞性分級）；實作 `services/cefr_service.py`（唯讀 CTE 批次查詢，285 詞實測 `2.21 ms`）；擴充 `models/schemas.py`（`CefrProfile`、`ScaffoldingResponse.cefr_profile`）、`core/graph.py`（新增 `node_cefr_analysis`）與 `main.py`；新增 `tests/test_cefr_service.py` 並更新 `tests/test_workflow_api.py`（20/20 `pytest` 全數通過，LangGraph 離線冒煙測試通過）。
