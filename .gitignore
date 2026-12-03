@@ -25,9 +25,9 @@ venv/
 __pycache__/
 *.pyc
 
-# Local datasets and vector stores
-data/*.db
-data/*.sqlite
-data/*.sqlite3
+# Local datasets, SQLite DBs, and vector stores
+*.db
+*.sqlite
+*.sqlite3
 data/chroma/
 data/icnale/

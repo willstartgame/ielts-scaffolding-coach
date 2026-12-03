@@ -2,26 +2,26 @@
 
 一個採用 **「確定性診斷 × 生成式 AI 編排」混合神經符號架構 (Hybrid Neuro-Symbolic Architecture)** 的雅思學術寫作輔助平台，專注於解決 EFL 學習者在通用 AI 批改中常見的三大痛點：**過度委派 (Over-Delegation)**、**過度修改 (Over-Correction)** 與 **中式英文母語干擾 (L1 Interference / Chinglish)**。
 
-> **目前開發進度**：`Phase 2 — 確定性診斷引擎（進行中）` — 詳見即時儀表板 [docs/ROADMAP.md](./docs/ROADMAP.md)。
+> **目前開發進度**：`Phase 4 已完成 — 全端 Delegation Fence 原型與弱點追蹤上線（準備進入 Phase 5 量化驗證）` — 詳見即時儀表板 [docs/ROADMAP.md](./docs/ROADMAP.md)。
 
 ---
 
 ## 核心特色與系統架構
 
-- **Edit-level Majority Voting + Python ERRANT**：先由輕量 LLM 進行多次改寫取樣並保留多數共識修改，再交由 ERRANT 標記標準化文法錯誤碼（如 `R:VERB:SVA`），抑制 AI 過度潤飾與立場抹除。
-- **Words-CEFR SQLite 詞彙診斷**：毫秒級比對並統計作文詞彙的 A1–C2 難度分布與覆蓋率。
-- **ICNALE Chinglish RAG 解題器**：檢索亞洲／台灣大學生寫作語料庫（ICNALE），以白話文剖析中文思維直譯原因。
-- **Delegation Fence（委派圍籬）互動機制**：預設隱藏完整改寫答案，透過 LangGraph 狀態機與 Checkpointing 引導學生走過「錯誤高亮 → 句型線索 → 自主修正驗證」三層鷹架。
-- **Diagnostic Dashboard**：持久化追蹤個人 ERRANT 弱點雷達圖，並提供可折疊的幕後 **Agent Trace 檢視器**。
+- **Edit-level Majority Voting + Python ERRANT**：先由輕量 LLM 進行多次改寫取樣並保留多數共識修改，再交由 ERRANT 標記標準化文法錯誤碼（如 `R:VERB:SVA`、`R:NOUN:NUM`），抑制 AI 過度潤飾與立場抹除。
+- **Words-CEFR SQLite 詞彙診斷**：毫秒級比對並統計作文詞彙的 A1–C2 難度分布與 B2+ 覆蓋率（17.2 萬詞彙，約 2–3 ms 完成查詢）。
+- **ICNALE Chinglish RAG 解題器**：整合本地 ChromaDB 與台灣中式英文語料模式，搭配 ERRANT 代碼混合重排序，以白話文剖析中文思維直譯原因。
+- **Delegation Fence（委派圍籬）互動機制**：預設隱藏完整改寫答案並於後端 API 邊界強制遮罩，透過 LangGraph 6 節點狀態機與 `SqliteSaver` 引導學生走過「錯誤高亮 → 句型線索 → 自主修正驗證」三層鷹架。
+- **Diagnostic Dashboard**：SQLite 持久化追蹤個人六軸 ERRANT 弱點雷達圖與 CEFR 趨勢，並提供可折疊的幕後 **Agent Trace 檢視器**。
 
 ---
 
 ## 技術棧
 
-- **Backend & Orchestration**：Python 3.11、FastAPI、Uvicorn、Pydantic、LangGraph、LangChain
+- **Backend & Orchestration**：Python 3.11、FastAPI、Uvicorn、Pydantic、LangGraph（`SqliteSaver`）、LangChain
 - **Deterministic NLP**：ERRANT、spaCy (`en_core_web_sm`)、Words-CEFR SQLite
-- **Vector DB & Persistence**：ChromaDB（ICNALE RAG）、SQLite（錯誤歷史與 LangGraph Checkpointing）
-- **Frontend（規劃 Phase 4）**：React + Vite + TypeScript
+- **Vector DB & Persistence**：ChromaDB（ICNALE RAG）、SQLite（個人弱點歷程與 Checkpointing）
+- **Frontend**：React 18 + Vite + TypeScript + Recharts
 
 ---
 
@@ -33,11 +33,26 @@
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    .\.venv\Scripts\python.exe -m spacy download en_core_web_sm
    ```
-2. **啟動 FastAPI 後端**：
+2. **設定環境變數與本地資料庫（可選離線 `mock` 模式，零 API 費用）**：
    ```powershell
-   .\.venv\Scripts\python.exe -m uvicorn main:app --reload
+   Copy-Item .env.example .env
+   .\.venv\Scripts\python.exe scripts/download_cefr_db.py
+   .\.venv\Scripts\python.exe scripts/ingest_icnale.py
    ```
-3. **開啟 API 互動文件**：前往 `http://127.0.0.1:8000/docs` 測試 `GET /` 與 `POST /api/v1/submit_essay`。
+3. **啟動 FastAPI 後端與 React 前端**：
+   ```powershell
+   # 終端機 1：啟動後端 (http://127.0.0.1:8000/docs)
+   .\.venv\Scripts\python.exe -m uvicorn main:app --reload
+
+   # 終端機 2：啟動前端 (http://127.0.0.1:5173)
+   cd frontend
+   npm install
+   npm run dev
+   ```
+4. **執行自動化測試套件（離線 `mock` 隔離，不耗外部配額）**：
+   ```powershell
+   .\.venv\Scripts\python.exe -m pytest -v
+   ```
 
 ---
 
